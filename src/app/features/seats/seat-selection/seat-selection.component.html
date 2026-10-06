@@ -1,0 +1,132 @@
+<div class="cine-container">
+  <!-- Botón Regreso Terminal -->
+  <div class="nav-bar-top">
+    <a [routerLink]="['/movies', movie()?.id || '']" class="btn-back">
+      &lt; REGRESAR A DETALLE DE PELÍCULA
+    </a>
+  </div>
+
+  <!-- Carga -->
+  <div *ngIf="isLoading()" class="loading-state">
+    <div class="terminal-loader">[ GENERANDO MATRIZ DE BUTACAS Y SALA... ]</div>
+  </div>
+
+  <!-- Mapa de Butacas -->
+  <main *ngIf="!isLoading()" class="seat-selection-layout">
+    <!-- Panel Header Telemetría -->
+    <header class="terminal-header">
+      <div class="crt-screen-overlay"></div>
+      <div class="header-top-bar">
+        <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+        <span class="system-id">SEAT_MATRIX // RN-04 // SALA 1 DECK</span>
+        <span class="status-indicator"><span class="blink-dot"></span>LIVE REALTIME</span>
+      </div>
+
+      <h1 class="terminal-title">> SELECCIÓN DE BUTACAS</h1>
+      <p class="terminal-subtitle">
+        PELÍCULA: <strong>{{ movie()?.title | uppercase }}</strong> // 
+        SALA: <strong>{{ showtime()?.roomName }}</strong> // 
+        FORMATO: <strong>[{{ showtime()?.format }}]</strong>
+      </p>
+    </header>
+
+    <!-- Leyenda de Estados de Butacas -->
+    <section class="legend-panel">
+      <div class="legend-item">
+        <span class="seat-sample disponible"></span>
+        <span class="legend-text">DISPONIBLE</span>
+      </div>
+      <div class="legend-item">
+        <span class="seat-sample seleccionada"></span>
+        <span class="legend-text">SELECCIONADA</span>
+      </div>
+      <div class="legend-item">
+        <span class="seat-sample ocupada"></span>
+        <span class="legend-text">OCUPADA</span>
+      </div>
+      <div class="legend-item">
+        <span class="seat-sample accessible"><i class="fas fa-wheelchair"></i></span>
+        <span class="legend-text">ACCESIBLE (FILAS J-K)</span>
+      </div>
+      <div class="legend-item">
+        <span class="seat-sample vip"><i class="fas fa-crown"></i></span>
+        <span class="legend-text">VIP (+30% FILAS R-T)</span>
+      </div>
+    </section>
+
+    <!-- Pantalla de Proyección Curva -->
+    <div class="screen-wrapper">
+      <div class="curved-screen"></div>
+      <span class="screen-label">[ PANTALLA PROYECCIÓN LÁSER 4D ]</span>
+    </div>
+
+    <!-- Grilla de Butacas (20 Filas A a T) -->
+    <section class="seat-map-grid">
+      <div *ngFor="let rowName of getUniqueRows()" class="seat-row-container">
+        <!-- Indicador de Fila Izquierda -->
+        <span class="row-label">{{ rowName }}</span>
+
+        <!-- Bloque 1 (Izquierda 4 asientos) -->
+        <div class="seat-block block-left">
+          <button 
+            *ngFor="let seat of getSeatsByRow(rowName)"
+            [ngClass]="[
+              'seat-btn',
+              seat.category,
+              seat.status,
+              isSeatSelected(seat.id) ? 'seleccionada' : ''
+            ]"
+            [disabled]="seat.status === 'ocupada'"
+            (click)="toggleSeat(seat.id)"
+            [title]="'Fila ' + seat.row + ' - Asiento ' + seat.number + ' (' + seat.category + ')'"
+          >
+            <i *ngIf="seat.category === 'accessible'" class="fas fa-wheelchair"></i>
+            <i *ngIf="seat.category === 'vip'" class="fas fa-crown"></i>
+            <span *ngIf="seat.category === 'standard'">{{ seat.number }}</span>
+          </button>
+        </div>
+
+        <!-- Indicador de Fila Derecha -->
+        <span class="row-label">{{ rowName }}</span>
+      </div>
+    </section>
+
+    <!-- Barra Inferior de Resumen de Selección y Checkout -->
+    <footer class="order-summary-panel">
+      <!-- Advertencia Tarifaria VIP (RN-16) -->
+      <div *ngIf="seatsService.hasVipSelection()" class="vip-warning-box">
+        <i class="fas fa-crown text-amber-400 me-2"></i>ADVERTENCIA DE TARIFA (RN-16): Tu selección incluye butacas VIP (Filas R, S o T) con un recargo del +30% sobre la tarifa base por entrada.
+      </div>
+
+      <div class="summary-content">
+        <div class="summary-details">
+          <span class="sum-title">> RESUMEN DE RESERVA:</span>
+          
+          <div class="selected-tags">
+            <span *ngIf="seatsService.ticketCount() === 0" class="no-seats-text">
+              [ NINGUNA BUTACA SELECCIONADA ]
+            </span>
+            <span *ngFor="let s of seatsService.selectedSeats()" class="seat-tag">
+              [{{ s.row }}-{{ s.number }} <i *ngIf="s.category === 'vip'" class="fas fa-crown"></i><i *ngIf="s.category === 'accessible'" class="fas fa-wheelchair"></i>]
+            </span>
+          </div>
+        </div>
+
+        <div class="summary-checkout">
+          <div class="price-breakdown">
+            <span class="ticket-qty">ENTRADAS: {{ seatsService.ticketCount() }}</span>
+            <span class="total-price">TOTAL: ${{ seatsService.totalAmount() }} ARS</span>
+          </div>
+
+          <button 
+            class="btn-checkout" 
+            [disabled]="seatsService.ticketCount() === 0"
+            (click)="proceedToCandyOrCheckout()"
+          >
+            PROCEDER AL CHECKOUT &gt;
+          </button>
+        </div>
+      </div>
+    </footer>
+  </main>
+</div>

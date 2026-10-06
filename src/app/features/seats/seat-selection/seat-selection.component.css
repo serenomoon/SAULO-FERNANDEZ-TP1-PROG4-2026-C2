@@ -1,0 +1,337 @@
+:host {
+  display: block;
+  width: 100%;
+  min-height: 100vh;
+}
+
+.cine-container {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem 1.5rem 6rem;
+  color: #d1d5db;
+  font-family: 'Share Tech Mono', monospace, sans-serif;
+  box-sizing: border-box;
+}
+
+.nav-bar-top {
+  margin-bottom: 1.5rem;
+}
+
+.btn-back {
+  display: inline-block;
+  color: var(--terminal-green);
+  background: var(--industrial-panel);
+  border: 1px solid var(--industrial-border);
+  padding: 0.5rem 1rem;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.btn-back:hover {
+  border-color: var(--terminal-green);
+  box-shadow: 0 0 10px rgba(0, 255, 102, 0.3);
+  transform: translateX(-4px);
+}
+
+/* Header Terminal */
+.terminal-header {
+  position: relative;
+  width: 100%;
+  background: #0d1114;
+  border: 2px solid var(--industrial-border);
+  border-left: 5px solid var(--terminal-green);
+  border-radius: 4px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+}
+
+.crt-screen-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 255, 102, 0.04) 50%);
+  background-size: 100% 4px;
+  pointer-events: none;
+}
+
+.header-top-bar {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-bottom: 0.5rem;
+}
+
+.corp-tag { color: var(--terminal-amber); font-weight: bold; }
+.status-indicator { color: var(--terminal-green); display: flex; align-items: center; gap: 0.4rem; }
+.blink-dot { width: 8px; height: 8px; background: var(--terminal-green); border-radius: 50%; animation: blink 1.2s infinite; }
+
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.terminal-title {
+  font-family: 'VT323', monospace;
+  font-size: 2.5rem;
+  color: var(--terminal-green);
+  margin: 0 0 0.25rem 0;
+  text-shadow: 0 0 10px rgba(0, 255, 102, 0.5);
+}
+
+.terminal-subtitle {
+  color: #94a3b8;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* Leyenda de Butacas */
+.legend-panel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.25rem;
+  background: var(--industrial-panel);
+  border: 1px solid var(--industrial-border);
+  padding: 0.75rem 1rem;
+  margin-bottom: 2rem;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.seat-sample {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  border-radius: 3px;
+  border: 1px solid var(--industrial-border);
+}
+
+.seat-sample.disponible { background: #080a0c; border-color: var(--terminal-green); color: var(--terminal-green); }
+.seat-sample.seleccionada { background: var(--terminal-green); color: #080a0c; font-weight: bold; box-shadow: 0 0 10px var(--terminal-green); }
+.seat-sample.ocupada { background: #334155; border-color: #475569; opacity: 0.4; }
+.seat-sample.accessible { background: #080a0c; border-color: #00f3ff; color: #00f3ff; }
+.seat-sample.vip { background: #080a0c; border-color: var(--terminal-amber); color: var(--terminal-amber); }
+
+/* Pantalla Curva */
+.screen-wrapper {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.curved-screen {
+  width: 80%;
+  max-width: 700px;
+  height: 12px;
+  margin: 0 auto 0.5rem;
+  background: linear-gradient(90deg, transparent 0%, var(--terminal-green) 50%, transparent 100%);
+  border-radius: 50% 50% 0 0;
+  box-shadow: 0 -5px 15px var(--terminal-green);
+}
+
+.screen-label {
+  color: var(--terminal-green);
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+}
+
+/* Grilla de Butacas */
+.seat-map-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+}
+
+.seat-row-container {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.row-label {
+  color: var(--terminal-green);
+  font-weight: bold;
+  font-size: 0.85rem;
+  width: 20px;
+  text-align: center;
+}
+
+.seat-block {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.seat-btn {
+  width: 28px;
+  height: 28px;
+  background: #080a0c;
+  border: 1px solid var(--industrial-border);
+  color: #94a3b8;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+
+.seat-btn.disponible { border-color: rgba(0, 255, 102, 0.4); color: var(--terminal-green); }
+.seat-btn.disponible:hover { border-color: var(--terminal-green); background: rgba(0, 255, 102, 0.15); box-shadow: 0 0 8px rgba(0, 255, 102, 0.4); }
+
+.seat-btn.accessible { border-color: #00f3ff; color: #00f3ff; }
+.seat-btn.vip { border-color: var(--terminal-amber); color: var(--terminal-amber); }
+
+.seat-btn.seleccionada {
+  background: var(--terminal-green) !important;
+  color: #080a0c !important;
+  font-weight: bold;
+  border-color: var(--terminal-green) !important;
+  box-shadow: 0 0 12px var(--terminal-green);
+}
+
+.seat-btn.ocupada {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #475569 !important;
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* Panel Inferior de Orden y Checkout */
+.order-summary-panel {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #0d1114;
+  border-top: 2px solid var(--terminal-green);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.9);
+  z-index: 100;
+}
+
+.vip-warning-box {
+  background: rgba(255, 170, 0, 0.15);
+  border-bottom: 1px solid var(--terminal-amber);
+  color: var(--terminal-amber);
+  font-size: 0.75rem;
+  padding: 0.4rem 1rem;
+  text-align: center;
+}
+
+.summary-content {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0.85rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.summary-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.sum-title {
+  color: var(--terminal-green);
+  font-size: 0.75rem;
+}
+
+.selected-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.seat-tag {
+  background: #080a0c;
+  border: 1px solid var(--terminal-green);
+  color: var(--terminal-green);
+  font-size: 0.75rem;
+  padding: 0.15rem 0.45rem;
+}
+
+.no-seats-text {
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+.summary-checkout {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.price-breakdown {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.ticket-qty {
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+
+.total-price {
+  color: var(--terminal-green);
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+.btn-checkout {
+  background: var(--terminal-green);
+  color: #080a0c;
+  border: 1px solid var(--terminal-green);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.9rem;
+  font-weight: bold;
+  padding: 0.75rem 1.5rem;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.btn-checkout:hover:not(:disabled) {
+  background: #00cc52;
+  box-shadow: 0 0 20px rgba(0, 255, 102, 0.6);
+  transform: translateY(-2px);
+}
+
+.btn-checkout:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.loading-state {
+  text-align: center;
+  padding: 4rem 1rem;
+  color: var(--terminal-green);
+}
+
+@media (max-width: 640px) {
+  .summary-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+  .summary-checkout {
+    justify-content: space-between;
+  }
+}

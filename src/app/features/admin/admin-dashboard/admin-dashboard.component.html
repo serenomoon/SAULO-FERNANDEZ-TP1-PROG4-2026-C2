@@ -1,0 +1,398 @@
+<div class="cine-container">
+  <app-loading-spinner 
+    *ngIf="adminService.isSeeding()" 
+    [fullScreen]="true" 
+    message="INICIANDO SIEMBRA DE BASE DE DATOS Y DATOS DEMO..." 
+    subMessage="SINCRONIZANDO TABLAS DE PELÍCULAS Y CUENTAS EN SUPABASE DB">
+  </app-loading-spinner>
+
+  <!-- Header Consola de Administración -->
+  <header class="terminal-header">
+    <div class="crt-screen-overlay"></div>
+    <div class="header-top-bar">
+      <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+      <span class="system-id">ADMIN_CONSOLE // SYSTEM_COMMAND_NODE</span>
+      <span class="status-indicator"><span class="blink-dot"></span>ROOT_ACCESS</span>
+    </div>
+
+    <div class="header-title-row">
+      <div>
+        <h1 class="terminal-title">> CONSOLA DE ADMINISTRACIÓN DE CINE VIP</h1>
+        <p class="terminal-subtitle">GESTIÓN INTEGRAL DE PELÍCULAS, BASE DE DATOS Y BITÁCORA DE AUDITORÍA</p>
+      </div>
+
+      <button class="btn-seed-header" (click)="runDatabaseSeed()" [disabled]="adminService.isSeeding()">
+        <i class="fas fa-database me-2"></i> [ EJECUTAR SEED COMPLETO DB ]
+      </button>
+    </div>
+  </header>
+
+  <!-- Banner de Notificación -->
+  <div *ngIf="message()" class="notification-banner">
+    <i class="fas fa-info-circle me-2"></i> {{ message() }}
+  </div>
+
+  <!-- Pestañas de Consola -->
+  <nav class="admin-tabs">
+    <button class="tab-btn" [class.active]="activeTab() === 'validator'" (click)="setTab('validator')">
+      <i class="fas fa-qrcode me-2"></i> VALIDADOR DE ENTRADAS & QR (RN-10)
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'reports'" (click)="setTab('reports')">
+      <i class="fas fa-chart-line me-2"></i> REPORTES & EXPORTACIÓN (PDF/EXCEL)
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'movies'" (click)="setTab('movies')">
+      <i class="fas fa-film me-2"></i> GESTIÓN DE PELÍCULAS ({{ moviesService.movies().length }})
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'candy'" (click)="setTab('candy')">
+      <i class="fas fa-store me-2"></i> CANDY BAR & PRODUCTOS ({{ candyService.products().length }})
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'seed'" (click)="setTab('seed')">
+      <i class="fas fa-server me-2"></i> SEMILLA & SUPABASE SYNC
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'audit'" (click)="setTab('audit')">
+      <i class="fas fa-history me-2"></i> BITÁCORA DE AUDITORÍA ({{ adminService.auditLogs().length }})
+    </button>
+  </nav>
+
+  <!-- PESTAÑA: GESTIÓN DE CANDY BAR -->
+  <main *ngIf="activeTab() === 'candy'" class="tab-content">
+    <div class="actions-bar">
+      <span class="bar-title">> LISTADO DE PRODUCTOS Y COMBOS DE CANDY BAR:</span>
+      <button class="btn-add-movie" (click)="openNewCandyModal()">
+        <i class="fas fa-plus me-2"></i> AGREGAR PRODUCTO CANDY BAR &gt;
+      </button>
+    </div>
+
+    <div class="movies-table-wrapper">
+      <table class="terminal-table">
+        <thead>
+          <tr>
+            <th>IMAGEN</th>
+            <th>PRODUCTO</th>
+            <th>CATEGORÍA</th>
+            <th>PRECIO ($ARS)</th>
+            <th>PUNTOS CANJE</th>
+            <th>ACCIONES</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of candyService.products()">
+            <td class="td-poster">
+              <img [src]="p.imageUrl" [alt]="p.name" class="table-poster-img" referrerpolicy="no-referrer" />
+            </td>
+            <td class="td-title">
+              <strong>{{ p.name | uppercase }}</strong>
+              <p class="movie-sub">{{ p.description }}</p>
+            </td>
+            <td><span class="status-tag presale">{{ p.category | uppercase }}</span></td>
+            <td class="text-green">${{ p.price }} ARS</td>
+            <td>{{ p.pointsCost || 200 }} PTS</td>
+            <td class="td-actions">
+              <button class="btn-action edit" (click)="openEditCandyModal(p)">
+                <i class="fas fa-edit me-1"></i> EDITAR
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- PESTAÑA: REPORTES Y EXPORTACIÓN PDF / EXCEL -->
+  <main *ngIf="activeTab() === 'reports'" class="tab-content">
+    <div class="reports-dashboard">
+      <h2 class="seed-title">> CENTRO DE CONTROL DE METRICAS Y REPORTES DE OPERACIÓN</h2>
+
+      <!-- Grilla de Tarjetas de Métricas -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <span class="metric-lbl"><i class="fas fa-dollar-sign me-1"></i> RECAUDACIÓN TOTAL</span>
+          <div class="metric-val text-green">${{ totalRevenue }} ARS</div>
+          <span class="metric-sub">Ingresos acumulados por boletería</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-lbl"><i class="fas fa-ticket-alt me-1"></i> TICKETS ACTIVOS</span>
+          <div class="metric-val text-cyan">{{ activeTicketsCount }}</div>
+          <span class="metric-sub">Entradas emitidas pendientes de ingreso</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-lbl"><i class="fas fa-check-circle me-1"></i> TICKETS USADOS</span>
+          <div class="metric-val text-amber">{{ usedTicketsCount }}</div>
+          <span class="metric-sub">Espectadores validados en sala</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-lbl"><i class="fas fa-film me-1"></i> PELÍCULAS ACTIVAS</span>
+          <div class="metric-val">{{ moviesService.movies().length }}</div>
+          <span class="metric-sub">Títulos en catálogo de proyección</span>
+        </div>
+      </div>
+
+      <!-- Acciones de Exportación PDF / Excel -->
+      <div class="export-actions-card">
+        <h3 class="export-title">> ACCIONES DE EXPORTACIÓN Y GENERACIÓN DE INFORMES</h3>
+        <div class="export-buttons-flex">
+          <button class="btn-export-excel" (click)="exportSalesCsv()">
+            <i class="fas fa-file-excel me-2"></i> EXPORTAR REPORTE DE VENTAS A EXCEL (.CSV)
+          </button>
+          <button class="btn-export-pdf" (click)="printPdfReport()">
+            <i class="fas fa-file-pdf me-2"></i> GENERAR INFORME EJECUTIVO PDF / IMPRIMIR
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- PESTAÑA: VALIDADOR DE ENTRADAS QR -->
+  <main *ngIf="activeTab() === 'validator'" class="tab-content">
+    <app-qr-validator></app-qr-validator>
+  </main>
+
+  <!-- PESTAÑA 1: GESTIÓN DE PELÍCULAS -->
+  <main *ngIf="activeTab() === 'movies'" class="tab-content">
+    <div class="actions-bar">
+      <span class="bar-title">> LISTADO DE CATÁLOGO ACTIVO:</span>
+      <button class="btn-add-movie" (click)="openNewMovieModal()">
+        <i class="fas fa-plus me-2"></i> AGREGAR NUEVA PELÍCULA &gt;
+      </button>
+    </div>
+
+    <div class="movies-table-wrapper">
+      <table class="terminal-table">
+        <thead>
+          <tr>
+            <th>AFICHE</th>
+            <th>TÍTULO</th>
+            <th>GÉNERO</th>
+            <th>DURACIÓN</th>
+            <th>EDAD</th>
+            <th>ESTADO</th>
+            <th>ACCIONES</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let m of moviesService.movies()">
+            <td class="td-poster">
+              <img [src]="m.posterUrl" [alt]="m.title" class="table-poster-img" referrerpolicy="no-referrer" />
+            </td>
+            <td class="td-title">
+              <strong>{{ m.title | uppercase }}</strong>
+            </td>
+            <td>{{ m.genres?.join(', ') }}</td>
+            <td>{{ m.durationMinutes }} min</td>
+            <td>
+              <span class="age-badge">+{{ m.ageRating }}</span>
+            </td>
+            <td>
+              <span *ngIf="m.isRelease" class="status-tag release">[ESTRENO]</span>
+              <span *ngIf="m.isPresale" class="status-tag presale">[PREVENTA]</span>
+              <span *ngIf="!m.isRelease && !m.isPresale" class="status-tag normal">[REGULAR]</span>
+            </td>
+            <td class="td-actions">
+              <button class="btn-action edit" (click)="openEditMovieModal(m)">
+                <i class="fas fa-edit me-1"></i> EDITAR
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- PESTAÑA 2: SEMILLA & SUPABASE SYNC -->
+  <main *ngIf="activeTab() === 'seed'" class="tab-content">
+    <div class="seed-card">
+      <h2 class="seed-title">> SINCRONIZACIÓN AUTOMÁTICA DE BASE DE DATOS (SUPABASE)</h2>
+      <p class="seed-desc">
+        Hacé clic en el botón a continuación para popular automáticamente la base de datos de Supabase con las 16 películas icónicas de Sci-Fi de los 80/90,
+        las funciones de sala y las credenciales demo de usuario (Cliente, Empleado, Admin).
+      </p>
+
+      <div class="seed-status-box" *ngIf="adminService.seedStatusMessage()">
+        <span class="status-txt">> STATUS: {{ adminService.seedStatusMessage() }}</span>
+      </div>
+
+      <button 
+        class="btn-run-seed" 
+        [disabled]="adminService.isSeeding()"
+        (click)="runDatabaseSeed()"
+      >
+        <span *ngIf="!adminService.isSeeding()"><i class="fas fa-cloud-upload-alt me-2"></i>EJECUTAR SEMILLA DE DATOS EN SUPABASE &gt;</span>
+        <span *ngIf="adminService.isSeeding()"><i class="fas fa-spinner fa-spin me-2"></i>PROCESANDO SIEMBRA...</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- PESTAÑA 3: BITÁCORA DE AUDITORÍA -->
+  <main *ngIf="activeTab() === 'audit'" class="tab-content">
+    <div class="audit-card">
+      <div class="actions-bar mb-3">
+        <h2 class="audit-title font-mono me-auto">> REGISTRO DE AUDITORÍA DE SISTEMA (`audit_logs`)</h2>
+        <button class="btn-export-excel btn-sm" (click)="exportAuditCsv()">
+          <i class="fas fa-file-excel me-1"></i> EXPORTAR AUDITORÍA A EXCEL (.CSV)
+        </button>
+      </div>
+      
+      <div *ngIf="adminService.auditLogs().length === 0" class="empty-audit">
+        [ NO HAY EVENTOS DE AUDITORÍA REGISTRADOS EN ESTA SESIÓN ]
+      </div>
+
+      <div class="audit-list">
+        <div *ngFor="let log of adminService.auditLogs()" class="audit-item">
+          <div class="log-header">
+            <span class="log-action">[{{ log.action }}]</span>
+            <span class="log-time">{{ log.timestamp }}</span>
+          </div>
+          <p class="log-details">{{ log.details }}</p>
+          <span class="log-user">OPERADOR: {{ log.userEmail }} ({{ log.userRole | uppercase }})</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL EDITAR / AGREGAR PELÍCULA -->
+  <div *ngIf="isEditingMovie()" class="modal-backdrop" (click)="closeMovieModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="card-bracket top-l">+</div>
+      <div class="card-bracket top-r">+</div>
+
+      <h2 class="modal-title">> FORMULARIO DE PELÍCULA</h2>
+
+      <div class="form-group">
+        <label class="form-label">[TÍTULO]:</label>
+        <input type="text" class="terminal-input" [(ngModel)]="editingMovie().title" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">[URL DEL AFICHE]:</label>
+        <input type="text" class="terminal-input" [(ngModel)]="editingMovie().posterUrl" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">[SINOPSIS OFICIAL]:</label>
+        <textarea class="terminal-textarea" [(ngModel)]="editingMovie().synopsis" rows="3"></textarea>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="form-label">[GÉNEROS (SELECCIONÁ UNO O VARIOS)]:</label>
+        <div class="chips-flex">
+          <button 
+            type="button" 
+            *ngFor="let g of availableGenres" 
+            class="chip-btn" 
+            [class.active]="isGenreSelected(g)"
+            (click)="toggleGenre(g)"
+          >
+            <i class="fas" [ngClass]="isGenreSelected(g) ? 'fa-check-square' : 'fa-square'"></i> {{ g }}
+          </button>
+        </div>
+      </div>
+
+      <div class="form-row-2 mb-3">
+        <div class="form-group">
+          <label class="form-label">[FORMATOS]:</label>
+          <div class="chips-flex">
+            <button 
+              type="button" 
+              *ngFor="let f of availableFormats" 
+              class="chip-btn" 
+              [class.active]="isFormatSelected(f)"
+              (click)="toggleFormat(f)"
+            >
+              <i class="fas" [ngClass]="isFormatSelected(f) ? 'fa-check-square' : 'fa-square'"></i> {{ f }}
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">[IDIOMAS]:</label>
+          <div class="chips-flex">
+            <button 
+              type="button" 
+              *ngFor="let l of availableLanguages" 
+              class="chip-btn" 
+              [class.active]="isLanguageSelected(l)"
+              (click)="toggleLanguage(l)"
+            >
+              <i class="fas" [ngClass]="isLanguageSelected(l) ? 'fa-check-square' : 'fa-square'"></i> {{ l }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">[DURACIÓN (MINUTOS)]:</label>
+          <input type="number" class="terminal-input" [(ngModel)]="editingMovie().durationMinutes" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">[CLASIFICACIÓN EDAD (RN-01)]:</label>
+          <input type="number" class="terminal-input" [(ngModel)]="editingMovie().ageRating" />
+        </div>
+      </div>
+
+      <div class="form-row-2 mt-2 mb-2">
+        <label class="form-label cursor-pointer d-flex align-items-center me-3">
+          <input type="checkbox" [checked]="editingMovie().isRelease" (change)="toggleIsRelease()" class="me-2" />
+          [ MARCAR COMO ESTRENO ]
+        </label>
+        <label class="form-label cursor-pointer d-flex align-items-center">
+          <input type="checkbox" [checked]="editingMovie().isPresale" (change)="toggleIsPresale()" class="me-2" />
+          [ MARCAR COMO PREVENTA ]
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" (click)="closeMovieModal()">[ CANCELAR ]</button>
+        <button class="btn-save" (click)="saveMovieForm()">
+          <i class="fas fa-save me-1"></i> GUARDAR PELÍCULA &gt;
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR / AGREGAR PRODUCTO CANDY BAR -->
+  <div *ngIf="isEditingCandy()" class="modal-backdrop" (click)="closeCandyModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="card-bracket top-l">+</div>
+      <div class="card-bracket top-r">+</div>
+
+      <h2 class="modal-title">> FORMULARIO PRODUCTO CANDY BAR</h2>
+
+      <div class="form-group">
+        <label class="form-label">[NOMBRE DEL PRODUCTO / COMBO]:</label>
+        <input type="text" class="terminal-input" [(ngModel)]="editingCandy().name" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">[DESCRIPCIÓN Y PRODUCTOS INCLUIDOS]:</label>
+        <textarea class="terminal-textarea" [(ngModel)]="editingCandy().description" rows="2"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">[URL DE LA IMAGEN DE PRODUCTO]:</label>
+        <input type="text" class="terminal-input" [(ngModel)]="editingCandy().imageUrl" />
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">[PRECIO ($ARS)]:</label>
+          <input type="number" class="terminal-input" [(ngModel)]="editingCandy().price" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">[COSTO PUNTOS FIDELIDAD (RN-07)]:</label>
+          <input type="number" class="terminal-input" [(ngModel)]="editingCandy().pointsCost" />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" (click)="closeCandyModal()">[ CANCELAR ]</button>
+        <button class="btn-save" (click)="saveCandyForm()">
+          <i class="fas fa-save me-1"></i> GUARDAR PRODUCTO &gt;
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

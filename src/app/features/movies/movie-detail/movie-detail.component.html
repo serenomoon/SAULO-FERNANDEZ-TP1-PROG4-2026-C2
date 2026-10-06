@@ -1,0 +1,128 @@
+<div class="cine-container">
+  <!-- Botón Regreso Terminal -->
+  <div class="nav-bar-top">
+    <a routerLink="/movies" class="btn-back">
+      &lt; REGRESAR A TERMINAL DE CARTELERA
+    </a>
+  </div>
+
+  <!-- Carga -->
+  <div *ngIf="isLoading()" class="loading-state">
+    <div class="terminal-loader">[ CARGANDO DATOS TÉCNICOS Y FUNCIONES... ]</div>
+  </div>
+
+  <!-- Error / No Encontrado -->
+  <div *ngIf="!isLoading() && !movie()" class="empty-state">
+    <span class="empty-icon">[!]</span>
+    <h3>REGISTRO NO ENCONTRADO EN LA BASE DE DATOS</h3>
+    <a routerLink="/movies" class="btn-back">VOLVER AL CATÁLOGO</a>
+  </div>
+
+  <!-- Detalle de Película & Selección de Funciones -->
+  <main *ngIf="!isLoading() && movie()" class="movie-detail-layout">
+    <!-- Columna Izquierda: Monitor CRT & Afiche Oficial -->
+    <aside class="poster-section">
+      <div class="poster-card">
+        <div class="card-bracket top-l">+</div>
+        <div class="card-bracket top-r">+</div>
+        
+        <div class="poster-frame">
+          <img 
+            [src]="movie()!.posterUrl" 
+            [alt]="movie()!.title" 
+            referrerpolicy="no-referrer"
+            (error)="onImageError($event)"
+          />
+          <div class="crt-lines"></div>
+        </div>
+
+        <div class="poster-badges">
+          <span *ngIf="movie()!.isRelease" class="badge badge-release">[ ESTRENO EXCLUSIVO ]</span>
+          <span *ngIf="movie()!.isPresale" class="badge badge-presale">[ PREVENTA VIP ]</span>
+          <span class="badge badge-rating" [ngClass]="'rating-' + movie()!.ageRating">
+            {{ movie()!.ageRating === 0 ? 'ATP' : '+' + movie()!.ageRating }}
+          </span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Columna Derecha: Telemetría, Sinopsis & Funciones -->
+    <section class="info-section">
+      <div class="telemetry-panel">
+        <div class="panel-header">
+          <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+          <span class="system-id">RECORD_ID: {{ movie()!.id }}</span>
+        </div>
+
+        <h1 class="movie-title">> {{ movie()!.title | uppercase }}</h1>
+
+        <div class="meta-tags">
+          <span class="meta-badge"><i class="far fa-clock"></i> {{ movie()!.durationMinutes }} MINUTOS</span>
+          <span class="meta-badge" *ngIf="movie()!.averageRating"><i class="fas fa-star text-amber-400"></i> SCORE: {{ movie()!.averageRating?.toFixed(1) }} / 5.0</span>
+          <span class="meta-badge"><i class="far fa-calendar-alt"></i> ESTRENO: {{ movie()!.createdAt }}</span>
+        </div>
+
+        <!-- Advertencia de Edad -->
+        <div *ngIf="movie()!.ageRating && movie()!.ageRating! > 0" class="age-warning-banner">
+          <i class="fas fa-exclamation-triangle"></i> ADVERTENCIA DE CLASIFICACIÓN (+{{ movie()!.ageRating }}): SE REQUERIRÁ VALIDACIÓN DE DNI/FECHA DE NACIMIENTO EN EL CHECKOUT (RN-01).
+        </div>
+
+        <div class="section-divider"></div>
+
+        <h3 class="section-subtitle">> SINOPSIS OFICIAL DE TRANSMISIÓN:</h3>
+        <p class="synopsis-text">{{ movie()!.synopsis }}</p>
+
+        <div class="formats-bar">
+          <span class="label">FORMATOS DISPONIBLES:</span>
+          <span *ngFor="let fmt of movie()!.formats" class="fmt-tag">[{{ fmt }}]</span>
+          <span *ngFor="let lang of movie()!.languages" class="lang-tag">[{{ lang }}]</span>
+        </div>
+      </div>
+
+      <!-- Selección de Funciones y Horarios -->
+      <div class="showtimes-console">
+        <div class="console-header">
+          <h3>> FUNCIONES Y HORARIOS DISPONIBLES</h3>
+          <span class="sys-ok">[ SISTEMA PROYECCIÓN LÁSER 4D ]</span>
+        </div>
+
+        <div *ngIf="showtimes().length === 0" class="no-showtimes">
+          <i class="fas fa-info-circle"></i> NO HAY FUNCIONES DISPONIBLES PARA ESTA PELÍCULA.
+        </div>
+
+        <!-- Lista de Funciones -->
+        <div *ngIf="showtimes().length > 0" class="showtimes-grid">
+          <article 
+            *ngFor="let st of showtimes()" 
+            class="showtime-card"
+            [class.selected]="selectedShowtime()?.id === st.id"
+            (click)="selectShowtime(st)"
+          >
+            <div class="showtime-header">
+              <span class="st-time"><i class="far fa-clock"></i> {{ st.startTime | date:'HH:mm' }} HS</span>
+              <span class="st-price">${{ st.baseTicketPrice }} ARS</span>
+            </div>
+            
+            <div class="st-room">{{ st.roomName }}</div>
+            
+            <div class="st-badges">
+              <span class="fmt-tag">[{{ st.format }}]</span>
+              <span class="lang-tag">[{{ st.language }}]</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- Botón Proceder a Butacas -->
+        <div class="action-footer">
+          <button 
+            class="btn-proceed" 
+            [disabled]="!selectedShowtime()"
+            (click)="proceedToSeats()"
+          >
+            SELECCIONAR BUTACAS Y SALA (RN-04) &gt;
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>

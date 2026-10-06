@@ -1,0 +1,93 @@
+<div class="cine-container">
+  <app-loading-spinner 
+    *ngIf="isSubmitting()" 
+    [fullScreen]="true" 
+    message="AUTENTICANDO ACCESO EN RED WEYLAND-YUTANI..." 
+    subMessage="VERIFICANDO HUELLA DIGITAL Y TELEMETRÍA EN MU-TH-UR 6000">
+  </app-loading-spinner>
+  
+  <div class="auth-card-wrapper">
+    <header class="terminal-header">
+      <div class="crt-screen-overlay"></div>
+      <div class="header-top-bar">
+        <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+        <span class="system-id">AUTHENTICATION_NODE // MU-TH-UR 6000</span>
+        <span class="status-indicator"><span class="blink-dot"></span>SECURE_ACCESS</span>
+      </div>
+
+      <h1 class="terminal-title">> ACCESO AL SISTEMA CINE VIP</h1>
+      <p class="terminal-subtitle">INGRESA TUS CREDENCIALES O UTILIZA AUTENTICACIÓN RÁPIDA DE DEMO</p>
+    </header>
+
+    <div *ngIf="errorMessage()" class="error-banner">
+      <i class="fas fa-exclamation-triangle me-2"></i> {{ errorMessage() }}
+    </div>
+
+    <!-- Demo Fast Fill Bar -->
+    <div class="demo-quick-bar">
+      <span class="demo-title"><i class="fas fa-bolt text-amber-400 me-1"></i> ACCESO RÁPIDO DEMO:</span>
+      <div class="demo-buttons">
+        <button type="button" class="btn-demo" (click)="setDemoAccount('cliente')">[ CLIENTE VIP ]</button>
+        <button type="button" class="btn-demo" (click)="setDemoAccount('empleado')">[ EMPLEADO ]</button>
+        <button type="button" class="btn-demo" (click)="setDemoAccount('admin')">[ ADMIN SYSTEM ]</button>
+      </div>
+    </div>
+
+    <form (submit)="onSubmit(); $event.preventDefault()" class="auth-form">
+      <div class="form-group">
+        <label class="form-label">[CORREO ELECTRÓNICO]:</label>
+        <div class="input-with-icon">
+          <i class="fas fa-envelope input-icon"></i>
+          <input 
+            type="email" 
+            class="terminal-input" 
+            [(ngModel)]="email" 
+            name="email"
+            placeholder="USUARIO@WEYLAND-YUTANI.COM" 
+          />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">[CONTRASEÑA ENCRIPTADA]:</label>
+        <div class="input-with-icon">
+          <i class="fas fa-lock input-icon"></i>
+          <input 
+            type="password" 
+            class="terminal-input" 
+            [(ngModel)]="password" 
+            name="password"
+            placeholder="••••••••••••" 
+          />
+        </div>
+      </div>
+
+      <button 
+        type="submit" 
+        class="btn-submit" 
+        [disabled]="isSubmitting()"
+      >
+        <span *ngIf="!isSubmitting()"><i class="fas fa-sign-in-alt me-2"></i>INICIAR SESIÓN DE ACCESO &gt;</span>
+        <span *ngIf="isSubmitting()"><i class="fas fa-spinner fa-spin me-2"></i>VERIFICANDO CREDENCIALES...</span>
+      </button>
+    </form>
+
+    <div class="oauth-divider">
+      <span>O CONECTAR CON PROVEEDOR OAUTH</span>
+    </div>
+
+    <div class="oauth-grid">
+      <button type="button" class="btn-oauth google" (click)="loginWithOAuth('google')">
+        <i class="fab fa-google me-2"></i> GOOGLE AUTH
+      </button>
+      <button type="button" class="btn-oauth github" (click)="loginWithOAuth('github')">
+        <i class="fab fa-github me-2"></i> GITHUB OAUTH
+      </button>
+    </div>
+
+    <footer class="auth-footer">
+      <span>¿NO TIENES UNA CUENTA DE ACCESO?</span>
+      <a routerLink="/auth/register" class="link-register">CREAR NUEVA CUENTA CLIENTE VIP &gt;</a>
+    </footer>
+  </div>
+</div>

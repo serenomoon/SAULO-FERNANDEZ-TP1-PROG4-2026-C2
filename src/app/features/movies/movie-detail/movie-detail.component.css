@@ -1,0 +1,356 @@
+:host {
+  display: block;
+  width: 100%;
+  min-height: 100vh;
+}
+
+.cine-container {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem 1.5rem 4rem;
+  color: #d1d5db;
+  font-family: 'Share Tech Mono', monospace, sans-serif;
+  box-sizing: border-box;
+}
+
+.nav-bar-top {
+  margin-bottom: 1.5rem;
+}
+
+.btn-back {
+  display: inline-block;
+  color: var(--terminal-green);
+  background: var(--industrial-panel);
+  border: 1px solid var(--industrial-border);
+  padding: 0.5rem 1rem;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.btn-back:hover {
+  border-color: var(--terminal-green);
+  box-shadow: 0 0 10px rgba(0, 255, 102, 0.3);
+  transform: translateX(-4px);
+}
+
+/* Layout Principal */
+.movie-detail-layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+/* Poster Monitor CRT */
+.poster-section {
+  position: sticky;
+  top: 2rem;
+}
+
+.poster-card {
+  position: relative;
+  background: var(--industrial-panel);
+  border: 1px solid var(--industrial-border);
+  padding: 0.75rem;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.8);
+}
+
+.card-bracket {
+  position: absolute;
+  color: var(--terminal-green);
+  font-size: 0.9rem;
+  opacity: 0.6;
+}
+.card-bracket.top-l { top: 4px; left: 6px; }
+.card-bracket.top-r { top: 4px; right: 6px; }
+
+.poster-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid #1e293b;
+}
+
+.poster-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: contrast(1.1);
+}
+
+.crt-lines {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+  background-size: 100% 4px;
+  pointer-events: none;
+}
+
+.poster-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.badge {
+  display: block;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: bold;
+  padding: 0.35rem 0.6rem;
+  border-radius: 2px;
+  background: #080a0c;
+  border: 1px solid var(--industrial-border);
+}
+
+.badge-release {
+  color: var(--terminal-green);
+  border-color: var(--terminal-green);
+}
+
+.badge-presale {
+  color: var(--terminal-amber);
+  border-color: var(--terminal-amber);
+}
+
+.badge-rating {
+  color: #94a3b8;
+}
+
+.badge-rating.rating-18 {
+  color: var(--terminal-red);
+  border-color: var(--terminal-red);
+}
+
+/* Panel de Información Telegráfica */
+.info-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.telemetry-panel {
+  background: var(--industrial-panel);
+  border: 1px solid var(--industrial-border);
+  border-left: 5px solid var(--terminal-green);
+  padding: 1.75rem;
+  box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.8);
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.corp-tag {
+  color: var(--terminal-amber);
+  font-weight: bold;
+}
+
+.system-id {
+  color: #64748b;
+}
+
+.movie-title {
+  font-family: 'VT323', monospace;
+  font-size: 3rem;
+  color: var(--terminal-green);
+  margin: 0 0 0.75rem 0;
+  text-shadow: 0 0 10px rgba(0, 255, 102, 0.5);
+  line-height: 1.1;
+}
+
+.meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.meta-badge {
+  background: #080a0c;
+  border: 1px solid #1e293b;
+  color: #cbd5e1;
+  font-size: 0.8rem;
+  padding: 0.35rem 0.75rem;
+}
+
+.age-warning-banner {
+  background: rgba(255, 51, 51, 0.1);
+  border: 1px solid var(--terminal-red);
+  color: var(--terminal-red);
+  padding: 0.75rem 1rem;
+  font-size: 0.8rem;
+  margin-bottom: 1.25rem;
+  line-height: 1.4;
+}
+
+.section-divider {
+  height: 1px;
+  background: var(--industrial-border);
+  margin: 1.25rem 0;
+}
+
+.section-subtitle {
+  color: var(--terminal-green);
+  font-size: 0.9rem;
+  margin: 0 0 0.5rem 0;
+}
+
+.synopsis-text {
+  color: #94a3b8;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin: 0 0 1.25rem 0;
+}
+
+.formats-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.formats-bar .label {
+  color: #64748b;
+}
+
+.fmt-tag, .lang-tag {
+  background: #080a0c;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid #1e293b;
+  color: var(--terminal-green);
+}
+
+/* Consola de Funciones */
+.showtimes-console {
+  background: var(--industrial-panel);
+  border: 1px solid var(--industrial-border);
+  padding: 1.5rem;
+}
+
+.console-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.25rem;
+}
+
+.console-header h3 {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1.1rem;
+  color: var(--terminal-green);
+  margin: 0;
+}
+
+.sys-ok {
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+.showtimes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.showtime-card {
+  background: #080a0c;
+  border: 1px solid #1e293b;
+  padding: 1rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.showtime-card:hover {
+  border-color: var(--terminal-green);
+}
+
+.showtime-card.selected {
+  border-color: var(--terminal-green);
+  background: var(--industrial-steel);
+  box-shadow: inset 0 0 10px rgba(0, 255, 102, 0.2), 0 0 10px rgba(0, 255, 102, 0.3);
+}
+
+.showtime-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.st-time {
+  font-size: 1rem;
+  font-weight: bold;
+  color: var(--terminal-green);
+}
+
+.st-price {
+  font-size: 0.9rem;
+  color: var(--terminal-amber);
+}
+
+.st-room {
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  margin-bottom: 0.6rem;
+}
+
+.st-badges {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.action-footer {
+  margin-top: 1rem;
+}
+
+.btn-proceed {
+  width: 100%;
+  background: var(--terminal-green);
+  color: #080a0c;
+  border: 1px solid var(--terminal-green);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.95rem;
+  font-weight: bold;
+  padding: 0.85rem 1.25rem;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.btn-proceed:hover:not(:disabled) {
+  background: #00cc52;
+  box-shadow: 0 0 20px rgba(0, 255, 102, 0.6);
+  transform: translateY(-2px);
+}
+
+.btn-proceed:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.loading-state, .empty-state, .no-showtimes {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--terminal-green);
+}
+
+@media (max-width: 850px) {
+  .movie-detail-layout {
+    grid-template-columns: 1fr;
+  }
+  .poster-section {
+    position: static;
+    max-width: 280px;
+    margin: 0 auto;
+  }
+}

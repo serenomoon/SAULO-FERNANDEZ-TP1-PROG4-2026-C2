@@ -1,0 +1,195 @@
+<div class="cine-container">
+  <!-- Si NO está autenticado -->
+  <div *ngIf="!authService.isAuthenticated()" class="unauth-box">
+    <header class="terminal-header">
+      <h1 class="terminal-title">> ACCESO RESTRINGIDO</h1>
+      <p class="terminal-subtitle">DEBES INICIAR SESIÓN PARA ACCEDER A TU PERFIL CLIENTE VIP Y BILLETERA VIRTUAL</p>
+    </header>
+    <a routerLink="/auth/login" class="btn-login-direct">
+      <i class="fas fa-sign-in-alt me-2"></i> IR A INICIAR SESIÓN
+    </a>
+  </div>
+
+  <!-- Si ESTÁ autenticado -->
+  <main *ngIf="authService.isAuthenticated() && user" class="profile-layout">
+    <div *ngIf="notificationMsg()" class="success-toast">
+      <i class="fas fa-check-circle me-2"></i> {{ notificationMsg() }}
+    </div>
+
+    <!-- Header Telemetría de Perfil -->
+    <header class="profile-header">
+      <div class="crt-screen-overlay"></div>
+      <div class="header-top-bar">
+        <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+        <span class="system-id">USER_PROFILE // ID: {{ user.id }}</span>
+        <span class="status-indicator"><span class="blink-dot"></span>SYS.ONLINE</span>
+      </div>
+
+      <div class="user-identity-row">
+        <div class="user-avatar-badge">
+          <i class="fas fa-user-astronaut avatar-icon"></i>
+        </div>
+
+        <div class="user-titles">
+          <h1 class="user-fullname">> {{ user.firstName | uppercase }} {{ user.lastName | uppercase }}</h1>
+          <div class="user-badges">
+            <span class="role-badge" [ngClass]="'role-' + user.role">
+              <i class="fas fa-shield-alt me-1"></i> {{ userRoleLabel }}
+            </span>
+            <span class="email-tag"><i class="far fa-envelope me-1"></i> {{ user.email }}</span>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button class="btn-logout" (click)="logout()">
+            <i class="fas fa-power-off me-1"></i> CERRAR SESIÓN
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Grilla de Telemetría: CLIENTE (Billetera + Puntos) -->
+    <div *ngIf="user.role === 'cliente'" class="telemetry-grid">
+      <!-- Billetera Virtual -->
+      <div class="telemetry-card wallet-card">
+        <div class="card-bracket top-l">+</div>
+        <div class="card-bracket top-r">+</div>
+
+        <span class="card-lbl"><i class="fas fa-wallet me-1"></i> BILLETERA VIRTUAL CINE VIP</span>
+        <div class="card-val">${{ user.walletBalance }} ARS</div>
+
+        <div class="wallet-topup-actions">
+          <button class="btn-topup" (click)="addWalletCredit(5000)">+ $5.000</button>
+          <button class="btn-topup" (click)="addWalletCredit(10000)">+ $10.000</button>
+          <button class="btn-topup" (click)="addWalletCredit(20000)">+ $20.000</button>
+        </div>
+      </div>
+
+      <!-- Puntos de Fidelidad -->
+      <div class="telemetry-card points-card">
+        <div class="card-bracket top-l">+</div>
+        <div class="card-bracket top-r">+</div>
+
+        <span class="card-lbl"><i class="fas fa-star me-1"></i> PUNTOS ACUMULADOS (RN-07)</span>
+        <div class="card-val">{{ user.points || 1250 }} PTS</div>
+        <span class="card-subhint">Canjeables por Combos Candy Bar y Entradas VIP</span>
+      </div>
+    </div>
+
+    <!-- Grilla de Telemetría: EMPLEADO Y ADMIN (Legajo RRHH) -->
+    <div *ngIf="user.role === 'admin' || user.role === 'empleado'" class="telemetry-grid hr-grid">
+      <!-- Días de Vacaciones -->
+      <div class="telemetry-card hr-card">
+        <div class="card-bracket top-l">+</div>
+        <div class="card-bracket top-r">+</div>
+        <span class="card-lbl"><i class="fas fa-umbrella-beach me-1"></i> DÍAS DE VACACIONES</span>
+        <div class="card-val text-amber">{{ user.vacationDaysPerYear || (user.role === 'admin' ? 30 : 20) }} DÍAS</div>
+        <span class="card-subhint">Legajo de personal WEYLAND-YUTANI</span>
+      </div>
+
+      <!-- Grupo Sanguíneo -->
+      <div class="telemetry-card hr-card">
+        <div class="card-bracket top-l">+</div>
+        <div class="card-bracket top-r">+</div>
+        <span class="card-lbl"><i class="fas fa-notes-medical me-1"></i> GRUPO SANGUÍNEO</span>
+        <div class="card-val text-red">{{ user.bloodType || (user.role === 'admin' ? 'AB+' : 'A+') }}</div>
+        <span class="card-subhint">Ficha Médica Corp. Expediente #{{ user.id }}</span>
+      </div>
+
+      <!-- Color de Ojos / Biometría -->
+      <div class="telemetry-card hr-card">
+        <div class="card-bracket top-l">+</div>
+        <div class="card-bracket top-r">+</div>
+        <span class="card-lbl"><i class="fas fa-eye me-1"></i> BIOMETRÍA / COLOR DE OJOS</span>
+        <div class="card-val text-cyan">{{ user.eyeColor || (user.role === 'admin' ? 'Gris' : 'Azul') }}</div>
+        <span class="card-subhint">Escaneo de retina verificado</span>
+      </div>
+    </div>
+
+    <!-- Navegación de Acceso Rápido por Rol -->
+    <section class="quick-nav-section">
+      <h2 class="section-title">> ACCIONES Y NAVEGACIÓN DE TERMINAL</h2>
+
+      <div class="nav-grid">
+        <!-- Tarjeta Admin Exclusiva -->
+        <a *ngIf="user.role === 'admin'" routerLink="/admin" class="nav-action-card admin-action">
+          <i class="fas fa-user-shield action-icon admin-icon"></i>
+          <span class="action-title text-red">PANEL DE CONTROL ADMIN</span>
+          <span class="action-desc">Gestión de cartelera, salas, usuarios y auditoría general</span>
+        </a>
+
+        <!-- Cartelera (Todas las funciones) -->
+        <a routerLink="/movies" class="nav-action-card">
+          <i class="fas fa-film action-icon"></i>
+          <span class="action-title">CARTELERA DE PELÍCULAS</span>
+          <span class="action-desc">Proyecciones Láser 4D y programación de salas</span>
+        </a>
+
+        <!-- Candy Bar -->
+        <a routerLink="/candy-bar" class="nav-action-card">
+          <i class="fas fa-store action-icon"></i>
+          <span class="action-title">CANDY BAR & PRODUCTOS</span>
+          <span class="action-desc">Pochoclos, combos VIP y catálogo de confitería</span>
+        </a>
+
+        <!-- Mis Películas y Reseñas (Cliente) -->
+        <a *ngIf="user.role === 'cliente'" routerLink="/my-movies" class="nav-action-card">
+          <i class="fas fa-star action-icon text-amber"></i>
+          <span class="action-title">MIS PELÍCULAS Y RESEÑAS</span>
+          <span class="action-desc">Historial visual, puntuación de estrellas y comentarios</span>
+        </a>
+
+        <!-- Ticket QR (Cliente) -->
+        <a *ngIf="user.role === 'cliente'" routerLink="/checkout" class="nav-action-card">
+          <i class="fas fa-ticket-alt action-icon"></i>
+          <span class="action-title">MI ÚLTIMO TICKET QR</span>
+          <span class="action-desc">Consultar e imprimir credencial de ingreso</span>
+        </a>
+
+        <!-- Validador (Empleado) -->
+        <a *ngIf="user.role === 'empleado'" routerLink="/admin" class="nav-action-card">
+          <i class="fas fa-qrcode action-icon"></i>
+          <span class="action-title">VALIDADOR DE ENTRADAS</span>
+          <span class="action-desc">Verificar código QR de espectadores en sala</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Sección de Cancelación de Compras y Reembolso (RN-11) para Clientes -->
+    <section *ngIf="user.role === 'cliente' && clientTickets.length > 0" class="quick-nav-section mt-4">
+      <h2 class="section-title">> GESTIÓN DE TICKETS Y CANCELACIONES (RN-11)</h2>
+      <p class="card-subhint mb-3">
+        Podés cancelar tu compra hasta <strong>2 horas antes</strong> de la función. El importe abonado se devolverá automáticamente a tu <strong>Billetera Virtual CINE VIP</strong>.
+      </p>
+
+      <div class="tickets-cancel-list">
+        <div *ngFor="let ticket of clientTickets" class="ticket-cancel-item">
+          <div class="tkt-info">
+            <span class="tkt-id">TICKET: {{ ticket.id }}</span>
+            <strong class="tkt-movie">> {{ ticket.movieTitle | uppercase }}</strong>
+            <span class="tkt-detail"><i class="fas fa-door-open me-1"></i> {{ ticket.roomName }} | {{ ticket.startTime }}</span>
+            <span class="tkt-seats"><i class="fas fa-chair me-1"></i> Butacas: {{ ticket.seats.join(', ') }}</span>
+            <span class="tkt-price">Total Abonado: ${{ ticket.total }} ARS</span>
+          </div>
+
+          <div class="tkt-actions">
+            <span *ngIf="ticket.status === 'cancelled'" class="status-tag cancelled">
+              <i class="fas fa-undo me-1"></i> CANCELADO & REEMBOLSADO
+            </span>
+            <span *ngIf="ticket.status === 'used'" class="status-tag used">
+              <i class="fas fa-check me-1"></i> USADO EN SALA
+            </span>
+
+            <button 
+              *ngIf="ticket.status === 'active'" 
+              class="btn-cancel-ticket" 
+              (click)="cancelTicketAction(ticket)"
+            >
+              <i class="fas fa-times-circle me-1"></i> CANCELAR Y REEMBOLSAR (${{ ticket.total }})
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>

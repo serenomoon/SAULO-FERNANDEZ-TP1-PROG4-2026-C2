@@ -1,0 +1,136 @@
+<div class="validator-panel">
+  <header class="panel-header">
+    <div class="header-tag">[ ACCESO Y ESCÁNER OPERATIVO ]</div>
+    <h2 class="panel-title">> VALIDACIÓN DE ENTRADAS Y TICKETS QR (RN-10)</h2>
+    <p class="panel-desc">
+      Escaneá o ingresá el código QR del ticket para verificar la validez del ingreso a la sala y la entrega de productos de Candy Bar. 
+      Al validar el ingreso, el ticket queda marcado como <strong>USADO</strong> e inhabilitado para reingresos.
+    </p>
+  </header>
+
+  <!-- Buscador / Escáner simulado -->
+  <div class="scanner-section">
+    <div class="scanner-input-group">
+      <i class="fas fa-qrcode search-icon"></i>
+      <input 
+        type="text" 
+        class="scanner-input" 
+        [(ngModel)]="searchInput" 
+        placeholder="INGRESE O ESCANEÉ CÓDIGO QR / ID DE TICKET (EJ: TKT-VIP-8891)..."
+        (keyup.enter)="searchTicket()"
+      />
+      <button class="btn-search" (click)="searchTicket()" [disabled]="isSearching()">
+        <i class="fas fa-search me-1"></i> BUSCAR TICKET
+      </button>
+      <button class="btn-scan-sim" (click)="simulateScanner()" [disabled]="isScanningSim()">
+        <i class="fas fa-camera me-1"></i> ESCANEAR QR CON CÁMARA
+      </button>
+    </div>
+
+    <!-- Acceso Rápido a Tickets de Prueba -->
+    <div class="quick-tickets">
+      <span class="quick-lbl">TICKETS DEMO PARA PRUEBA RÁPIDA:</span>
+      <button class="btn-quick" (click)="selectQuickTicket('TKT-VIP-8891')">
+        <i class="fas fa-ticket-alt me-1"></i> TKT-VIP-8891 (ACTIVO)
+      </button>
+      <button class="btn-quick" (click)="selectQuickTicket('TKT-VIP-5542')">
+        <i class="fas fa-history me-1"></i> TKT-VIP-5542 (USADO)
+      </button>
+    </div>
+  </div>
+
+  <!-- Animación de Escáner Óptico -->
+  <div *ngIf="isScanningSim()" class="scanner-laser-box">
+    <div class="laser-bar"></div>
+    <div class="scanner-reticle">
+      <i class="fas fa-qrcode qr-animate"></i>
+      <span class="reticle-text">> LEYENDO CÓDIGO QR MATRIX...</span>
+    </div>
+  </div>
+
+  <!-- Banner de Mensajes de Resultado -->
+  <div *ngIf="validationResultMsg()" class="result-toast" [class.success]="validationResultMsg()?.success" [class.danger]="!validationResultMsg()?.success">
+    <i [class]="validationResultMsg()?.success ? 'fas fa-check-circle me-2' : 'fas fa-exclamation-triangle me-2'"></i>
+    {{ validationResultMsg()?.text }}
+  </div>
+
+  <!-- Detalle del Ticket Encontrado -->
+  <div *ngIf="foundTicket() as ticket" class="ticket-result-card">
+    <div class="card-bracket top-l">+</div>
+    <div class="card-bracket top-r">+</div>
+
+    <div class="result-header">
+      <div>
+        <span class="ticket-id-tag">ID TICKET: {{ ticket.id }}</span>
+        <h3 class="ticket-movie-title">> {{ ticket.movieTitle | uppercase }}</h3>
+      </div>
+      <div class="ticket-status-pill" [ngClass]="ticket.status">
+        <span *ngIf="ticket.status === 'active'" class="status-badge active"><i class="fas fa-check me-1"></i> ACTIVO Y VÁLIDO</span>
+        <span *ngIf="ticket.status === 'used'" class="status-badge used"><i class="fas fa-ban me-1"></i> YA UTILIZADO</span>
+        <span *ngIf="ticket.status === 'cancelled'" class="status-badge cancelled"><i class="fas fa-times me-1"></i> CANCELADO</span>
+      </div>
+    </div>
+
+    <!-- Información Técnica del Ticket -->
+    <div class="ticket-info-grid">
+      <div class="info-item">
+        <span class="info-lbl">CLIENTE / ESPECTADOR:</span>
+        <span class="info-val">{{ ticket.customerName }}</span>
+      </div>
+      <div class="info-item">
+        <span class="info-lbl">SALA ASIGNADA:</span>
+        <span class="info-val text-cyan">{{ ticket.roomName }}</span>
+      </div>
+      <div class="info-item">
+        <span class="info-lbl">HORARIO DE FUNCIÓN:</span>
+        <span class="info-val text-amber">{{ ticket.startTime }}</span>
+      </div>
+      <div class="info-item">
+        <span class="info-lbl">BUTACAS SELECCIONADAS:</span>
+        <span class="info-val text-green">{{ ticket.seats?.join(', ') || 'N/A' }}</span>
+      </div>
+    </div>
+
+    <!-- Items de Candy Bar -->
+    <div *ngIf="ticket.candyItems && ticket.candyItems.length > 0" class="candy-section">
+      <h4 class="candy-title"><i class="fas fa-store me-1"></i> PRODUCTOS DE CANDY BAR INCLUIDOS:</h4>
+      <ul class="candy-list">
+        <li *ngFor="let item of ticket.candyItems">
+          {{ item.quantity }}x {{ item.name }} (${{ item.price }} ARS)
+        </li>
+      </ul>
+      <div class="candy-action-row">
+        <span *ngIf="ticket.isCandyValidated" class="candy-delivered-tag">
+          <i class="fas fa-check-circle me-1"></i> CANDY BAR YA ENTREGADO
+        </span>
+        <button *ngIf="!ticket.isCandyValidated" class="btn-candy-deliver" (click)="validateCandy()">
+          <i class="fas fa-box-open me-1"></i> MARCAR CANDY BAR COMO ENTREGADO
+        </button>
+      </div>
+    </div>
+
+    <!-- Alerta de Reingreso Prohibido si ya fue usado -->
+    <div *ngIf="ticket.status === 'used' || ticket.isEntryValidated" class="warning-alert-used">
+      <i class="fas fa-exclamation-triangle warning-icon"></i>
+      <div>
+        <strong>TICKET INHABILITADO PARA INGRESO</strong>
+        <p>Este código QR fue escaneado e inhabilitado el <strong>{{ ticket.validatedAt || 'fecha previa' }}</strong> por el operador <strong>{{ ticket.validatedBy || 'sistema' }}</strong>.</p>
+      </div>
+    </div>
+
+    <!-- Botón Principal de Validación de Entrada -->
+    <div class="action-footer">
+      <button 
+        *ngIf="ticket.status === 'active' && !ticket.isEntryValidated" 
+        class="btn-validate-entry" 
+        (click)="validateEntry()"
+      >
+        <i class="fas fa-door-open me-2"></i> PERMITIR INGRESO Y MARCAR COMO USADO &gt;
+      </button>
+
+      <div *ngIf="ticket.status === 'used'" class="validated-done-box">
+        <i class="fas fa-check-double me-2"></i> ENTRADA REGISTRADA Y BLOQUEADA
+      </div>
+    </div>
+  </div>
+</div>

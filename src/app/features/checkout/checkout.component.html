@@ -1,0 +1,279 @@
+<div class="cine-container">
+  <!-- Botón Regreso -->
+  <div *ngIf="!completedOrder()" class="nav-bar-top">
+    <a routerLink="/candy-bar" class="btn-back">
+      <i class="fas fa-chevron-left me-1"></i> REGRESAR AL CANDY BAR
+    </a>
+  </div>
+
+  <!-- Error Banner -->
+  <div *ngIf="errorMessage()" class="error-banner">
+    <i class="fas fa-exclamation-triangle me-2"></i> {{ errorMessage() }}
+  </div>
+
+  <!-- VISTA 1: FORMULARIO Y RESUMEN DE PAGO -->
+  <main *ngIf="!completedOrder()" class="checkout-layout">
+    <!-- Columna Izquierda: Datos de Cliente y Método de Pago -->
+    <section class="checkout-form-section">
+      <header class="terminal-header">
+        <div class="crt-screen-overlay"></div>
+        <div class="header-top-bar">
+          <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+          <span class="system-id">CHECKOUT_TERMINAL // PAY-01</span>
+          <span class="status-indicator"><span class="blink-dot"></span>ENCRIPTADO 256-BIT</span>
+        </div>
+
+        <h1 class="terminal-title">> CONFIRMACIÓN DE RESERVA & PAGO</h1>
+        <p class="terminal-subtitle">INGRESÁ TUS DATOS PARA GENERAR TU TICKET UNIFICADO DE INGRESO Y CANDY BAR (RN-09)</p>
+      </header>
+
+      <!-- Formulario de Datos Personales -->
+      <div class="form-card">
+        <h2 class="form-section-title">> 1. INFORMACIÓN DEL TITULAR</h2>
+
+        <div class="form-group">
+          <label class="form-label">[NOMBRE COMPLETO]:</label>
+          <input 
+            type="text" 
+            class="terminal-input" 
+            [(ngModel)]="customerName" 
+            placeholder="EJ: ELLEN RIPLEY" 
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">[CORREO ELECTRÓNICO]:</label>
+          <input 
+            type="email" 
+            class="terminal-input" 
+            [(ngModel)]="customerEmail" 
+            placeholder="EJ: RIPLEY@WEYLAND-YUTANI.COM" 
+          />
+        </div>
+
+        <!-- Verificación de Edad RN-01 -->
+        <div *ngIf="isAgeCheckRequired" class="form-group age-highlight">
+          <label class="form-label text-amber-400">
+            <i class="fas fa-id-card me-1"></i> [DOCUMENTO DE IDENTIDAD (RN-01 OBLIGATORIO PARA +{{ movie()?.ageRating }})]:
+          </label>
+          <input 
+            type="text" 
+            class="terminal-input input-amber" 
+            [(ngModel)]="customerDni" 
+            placeholder="INGRESÁ TU DNI O PASAPORTE" 
+          />
+          <span class="input-hint">SE SOLICITARÁ DNI FÍSICO AL INGRESAR A LA SALA PARA VERIFICAR LA EDAD MÍNIMA.</span>
+        </div>
+      </div>
+
+      <!-- Cupón de Descuento (RN-04) -->
+      <div class="form-card">
+        <h2 class="form-section-title">> 2. CUPÓN DE BIENVENIDA O BENEFICIO (RN-04)</h2>
+        
+        <div *ngIf="!appliedCoupon()" class="coupon-input-group">
+          <input 
+            type="text" 
+            class="terminal-input" 
+            [(ngModel)]="couponCode" 
+            placeholder="EJ: BIENVENIDO20" 
+          />
+          <button class="btn-apply-coupon" (click)="applyCoupon()">
+            <i class="fas fa-tag me-1"></i> APLICAR
+          </button>
+        </div>
+
+        <div *ngIf="appliedCoupon()" class="coupon-success-badge">
+          <span><i class="fas fa-check-circle text-emerald-400 me-1"></i> CUPÓN APLICADO: <strong>{{ appliedCoupon() }}</strong> (-20% OFF)</span>
+          <button class="btn-remove-coupon" (click)="removeCoupon()">[REMOVER]</button>
+        </div>
+      </div>
+
+      <!-- Selección de Método de Pago -->
+      <div class="form-card">
+        <h2 class="form-section-title">> 3. MÉTODO DE PAGO</h2>
+
+        <!-- Banner Cliente Invitado -->
+        <div *ngIf="!authService.isAuthenticated()" class="guest-notice-box">
+          <i class="fas fa-info-circle text-cyan me-2"></i>
+          <span>
+            <strong>MODO COMPRA INVITADO:</strong> Estás comprando sin registrarte. Para acumular puntos VIP por tu compra y usar saldo de Billetera Virtual, 
+            <a routerLink="/auth/login" class="login-link-inline">Iniciá sesión aquí</a>.
+          </span>
+        </div>
+
+        <div class="payment-options">
+          <label class="payment-option" [class.selected]="paymentMethod() === 'wallet'" [class.disabled-option]="!authService.isAuthenticated()">
+            <input 
+              type="radio" 
+              name="payMethod" 
+              value="wallet" 
+              [disabled]="!authService.isAuthenticated()" 
+              [checked]="paymentMethod() === 'wallet' && authService.isAuthenticated()" 
+              (change)="paymentMethod.set('wallet')" 
+            />
+            <div class="option-content">
+              <span class="option-title"><i class="fas fa-wallet me-2"></i>BILLETERA VIRTUAL CINE VIP</span>
+              <span *ngIf="authService.isAuthenticated()" class="option-desc">Saldo disponible: <strong>${{ authService.currentUser()?.walletBalance || 0 }} ARS</strong></span>
+              <span *ngIf="!authService.isAuthenticated()" class="option-desc text-red">[REQUERIDO INICIAR SESIÓN]</span>
+            </div>
+          </label>
+
+          <label class="payment-option" [class.selected]="paymentMethod() === 'card'">
+            <input type="radio" name="payMethod" value="card" [checked]="paymentMethod() === 'card' || !authService.isAuthenticated()" (change)="paymentMethod.set('card')" />
+            <div class="option-content">
+              <span class="option-title"><i class="fas fa-credit-card me-2"></i>TARJETA DE CRÉDITO / DÉBITO</span>
+              <span class="option-desc">Procesamiento directo e instantáneo</span>
+            </div>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Columna Derecha: Resumen Itemizado de la Orden -->
+    <aside class="checkout-summary-section">
+      <div class="summary-card">
+        <div class="card-bracket top-l">+</div>
+        <div class="card-bracket top-r">+</div>
+
+        <h2 class="summary-card-title">> DETALLE DE TU ORDEN</h2>
+
+        <!-- Información de Función -->
+        <div *ngIf="movie() as mov" class="order-movie-header">
+          <h3 class="movie-name">{{ mov.title | uppercase }}</h3>
+          <p class="movie-sub">SALA: {{ showtime()?.roomName }} // HORARIO: {{ showtime()?.startTime | date:'HH:mm' }} HS</p>
+        </div>
+
+        <!-- Butacas Selección -->
+        <div class="summary-block">
+          <span class="block-label"><i class="fas fa-chair me-1"></i> ENTRADAS SELECCIONADAS ({{ seatsService.ticketCount() }}):</span>
+          <div *ngIf="seatsService.selectedSeats().length === 0" class="empty-item">Sin entradas</div>
+          <div *ngFor="let seat of seatsService.selectedSeats()" class="summary-item">
+            <span>Fila {{ seat.row }} - Asiento {{ seat.number }} {{ seat.category === 'vip' ? '(VIP +30%)' : '' }}</span>
+            <span>${{ getSeatPrice(seat) }} ARS</span>
+          </div>
+        </div>
+
+        <!-- Candy Bar Selección -->
+        <div class="summary-block">
+          <span class="block-label"><i class="fas fa-store me-1"></i> CANDY BAR & COMBOS:</span>
+          <div *ngIf="candyService.selectedItems().length === 0" class="empty-item">Sin productos de candy bar</div>
+          <div *ngFor="let item of candyService.selectedItems()" class="summary-item">
+            <span>{{ item.quantity }}x {{ item.product.name }}</span>
+            <span>${{ item.product.price * item.quantity }} ARS</span>
+          </div>
+        </div>
+
+        <div class="summary-divider"></div>
+
+        <!-- Totales y Descuentos -->
+        <div class="totals-breakdown">
+          <div class="total-row">
+            <span>SUBTOTAL:</span>
+            <span>${{ subtotal }} ARS</span>
+          </div>
+
+          <div *ngIf="discountAmount > 0" class="total-row discount-text">
+            <span>DESCUENTO ({{ appliedCoupon() }}):</span>
+            <span>-${{ discountAmount }} ARS</span>
+          </div>
+
+          <div class="total-row final-total-row">
+            <span>TOTAL FINAL:</span>
+            <span class="final-price">${{ finalTotal }} ARS</span>
+          </div>
+        </div>
+
+        <!-- Botón Pagar -->
+        <button 
+          class="btn-pay-now" 
+          [disabled]="isProcessing()" 
+          (click)="processCheckout()"
+        >
+          <span *ngIf="!isProcessing()"><i class="fas fa-qrcode me-2"></i>CONFIRMAR PAGO & EMITIR QR (RN-09) &gt;</span>
+          <span *ngIf="isProcessing()"><i class="fas fa-spinner fa-spin me-2"></i>PROCESANDO PAGO...</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- VISTA 2: TICKET CONFIRMADO Y CÓDIGO QR UNIFICADO (RN-09) -->
+  <main *ngIf="completedOrder() as order" class="ticket-result-layout">
+    <div class="ticket-card">
+      <div class="ticket-top-banner">
+        <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+        <span class="ticket-id">TICKET ID: {{ order.id }}</span>
+        <span class="sys-ok"><i class="fas fa-check-circle me-1"></i>COMPRA EXITOSA</span>
+      </div>
+
+      <div class="ticket-body">
+        <!-- Columna Código QR Unificado -->
+        <div class="qr-column">
+          <div class="qr-container">
+            <img [src]="order.qrCodeUrl" alt="Código QR Unificado Cine VIP" class="qr-code-img" />
+            <div class="crt-lines"></div>
+          </div>
+          <span class="qr-hint">[ CÓDIGO QR ÚNICO UNIFICADO (RN-09) ]</span>
+          <span class="qr-subhint">Presentá este código en el acceso a sala y en el retiro del Candy Bar.</span>
+        </div>
+
+        <!-- Columna Información de Entrada & Retiro -->
+        <div class="ticket-info-column">
+          <h2 class="ticket-movie-title">> {{ order.movieTitle | uppercase }}</h2>
+
+          <div class="ticket-grid-details">
+            <div class="detail-box">
+              <span class="lbl">SALA</span>
+              <span class="val">{{ order.roomName }}</span>
+            </div>
+            <div class="detail-box">
+              <span class="lbl">HORARIO</span>
+              <span class="val">{{ order.startTime | date:'HH:mm' }} HS</span>
+            </div>
+            <div class="detail-box">
+              <span class="lbl">TITULAR</span>
+              <span class="val">{{ order.customerName }}</span>
+            </div>
+            <div *ngIf="order.customerDni" class="detail-box">
+              <span class="lbl">DNI REGISTRADO</span>
+              <span class="val">{{ order.customerDni }}</span>
+            </div>
+          </div>
+
+          <!-- Asientos -->
+          <div class="ticket-seats-list">
+            <span class="lbl"><i class="fas fa-chair me-1"></i> BUTACAS RESERVADAS:</span>
+            <div class="seats-flex">
+              <span *ngFor="let s of order.seats" class="seat-badge">[{{ s }}]</span>
+            </div>
+          </div>
+
+          <!-- Items Candy Bar -->
+          <div *ngIf="order.candyItems.length" class="ticket-candy-list">
+            <span class="lbl"><i class="fas fa-store me-1"></i> RETIRO EN CANDY BAR:</span>
+            <ul class="candy-ul">
+              <li *ngFor="let item of order.candyItems">
+                • {{ item.quantity }}x {{ item.name }}
+              </li>
+            </ul>
+          </div>
+
+          <!-- Total Pagado -->
+          <div class="ticket-paid-footer">
+            <span>TOTAL ABONADO: <strong>${{ order.total }} ARS</strong></span>
+            <span class="pay-date">FECHA: {{ order.createdAt }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acciones Finales -->
+      <footer class="ticket-actions">
+        <button class="btn-print" (click)="printTicket()">
+          <i class="fas fa-print me-2"></i> IMPRIMIR / DESCARGAR TICKET PDF
+        </button>
+        <a routerLink="/movies" class="btn-home">
+          <i class="fas fa-film me-2"></i> VOLVER A CARTELERA
+        </a>
+      </footer>
+    </div>
+  </main>
+</div>

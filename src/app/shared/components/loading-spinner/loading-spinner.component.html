@@ -1,0 +1,17 @@
+<div class="cyber-spinner-container" [class.full-screen]="fullScreen">
+  <div class="radar-box">
+    <!-- Anillos Láser Giratorios -->
+    <div class="laser-ring outer-ring"></div>
+    <div class="laser-ring inner-ring"></div>
+    <div class="core-dot"></div>
+    <div class="radar-sweep"></div>
+  </div>
+
+  <div class="status-terminal">
+    <div class="main-msg">
+      <i class="fas fa-microchip spinner-icon"></i>
+      <span>{{ message }}</span>
+    </div>
+    <div class="sub-msg">{{ subMessage }}</div>
+  </div>
+</div>

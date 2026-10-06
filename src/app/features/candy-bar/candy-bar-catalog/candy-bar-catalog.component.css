@@ -1,0 +1,311 @@
+:host {
+  display: block;
+  width: 100%;
+  min-height: 100vh;
+}
+
+.cine-container {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem 1.5rem 6rem;
+  color: #d1d5db;
+  font-family: 'Share Tech Mono', monospace, sans-serif;
+  box-sizing: border-box;
+}
+
+/* Header Terminal */
+.terminal-header {
+  position: relative;
+  width: 100%;
+  background: #0d1114;
+  border: 2px solid var(--industrial-border);
+  border-left: 5px solid var(--terminal-green);
+  border-radius: 4px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+}
+
+.crt-screen-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 255, 102, 0.04) 50%);
+  background-size: 100% 4px;
+  pointer-events: none;
+}
+
+.header-top-bar {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-bottom: 0.5rem;
+}
+
+.corp-tag { color: var(--terminal-amber); font-weight: bold; }
+.status-indicator { color: var(--terminal-green); display: flex; align-items: center; gap: 0.4rem; }
+.blink-dot { width: 8px; height: 8px; background: var(--terminal-green); border-radius: 50%; animation: blink 1.2s infinite; }
+
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.terminal-title {
+  font-family: 'VT323', monospace;
+  font-size: 2.5rem;
+  color: var(--terminal-green);
+  margin: 0 0 0.25rem 0;
+  text-shadow: 0 0 10px rgba(0, 255, 102, 0.5);
+}
+
+.terminal-subtitle {
+  color: #94a3b8;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* Control Console */
+.control-console {
+  background: var(--industrial-panel);
+  border: 1px solid var(--industrial-border);
+  padding: 0.85rem 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filter-label { color: #64748b; font-size: 0.75rem; }
+
+.chip {
+  background: #080a0c;
+  color: #94a3b8;
+  border: 1px solid #1e293b;
+  padding: 0.4rem 0.85rem;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.chip:hover { border-color: var(--terminal-green); color: var(--terminal-green); }
+.chip.active {
+  background: var(--industrial-steel);
+  color: var(--terminal-green);
+  border-color: var(--terminal-green);
+  box-shadow: inset 0 0 8px rgba(0, 255, 102, 0.2);
+}
+
+/* Grilla de Snacks */
+.candy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.5rem;
+}
+
+.candy-card {
+  position: relative;
+  background: var(--industrial-panel);
+  border: 1px solid var(--industrial-border);
+  display: flex;
+  flex-direction: column;
+  transition: all 0.2s ease;
+}
+
+.candy-card:hover {
+  border-color: var(--terminal-green);
+  box-shadow: 0 0 15px rgba(0, 255, 102, 0.2);
+  transform: translateY(-4px);
+}
+
+.card-bracket {
+  position: absolute;
+  color: var(--terminal-green);
+  font-size: 0.8rem;
+  opacity: 0.5;
+  z-index: 3;
+}
+.card-bracket.top-l { top: 2px; left: 4px; }
+.card-bracket.top-r { top: 2px; right: 4px; }
+
+.product-media {
+  position: relative;
+  height: 180px;
+  overflow: hidden;
+  background: #000;
+  border-bottom: 1px solid var(--industrial-border);
+}
+
+.product-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.crt-lines {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%);
+  background-size: 100% 4px;
+  pointer-events: none;
+}
+
+.combo-badge {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  background: rgba(8, 10, 12, 0.9);
+  border: 1px solid var(--terminal-amber);
+  color: var(--terminal-amber);
+  font-size: 0.65rem;
+  font-weight: bold;
+  padding: 0.2rem 0.5rem;
+}
+
+.card-content {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.product-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.95rem;
+  color: var(--terminal-green);
+  margin: 0 0 0.4rem 0;
+}
+
+.product-desc {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  line-height: 1.35;
+  margin: 0 0 1rem 0;
+}
+
+.pricing-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  margin-top: auto;
+}
+
+.product-price {
+  color: var(--terminal-amber);
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+
+.points-tag {
+  color: #00f3ff;
+  font-size: 0.75rem;
+  background: #080a0c;
+  border: 1px solid #00f3ff;
+  padding: 0.15rem 0.45rem;
+}
+
+/* Selector de Cantidad */
+.quantity-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #080a0c;
+  border: 1px solid #1e293b;
+  padding: 0.25rem 0.5rem;
+}
+
+.btn-qty {
+  background: var(--industrial-steel);
+  color: var(--terminal-green);
+  border: 1px solid var(--terminal-green);
+  width: 28px;
+  height: 28px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.btn-qty:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  border-color: #334155;
+  color: #475569;
+}
+
+.qty-value {
+  color: #f1f5f9;
+  font-size: 1rem;
+  font-weight: bold;
+}
+
+/* Panel Inferior */
+.order-summary-panel {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #0d1114;
+  border-top: 2px solid var(--terminal-green);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.9);
+  z-index: 100;
+}
+
+.summary-content {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0.85rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.sum-title { color: var(--terminal-green); font-size: 0.75rem; }
+.selected-summary { color: #94a3b8; font-size: 0.85rem; }
+
+.summary-checkout {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.total-price {
+  color: var(--terminal-green);
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+.btn-checkout {
+  background: var(--terminal-green);
+  color: #080a0c;
+  border: 1px solid var(--terminal-green);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.9rem;
+  font-weight: bold;
+  padding: 0.75rem 1.5rem;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.btn-checkout:hover {
+  background: #00cc52;
+  box-shadow: 0 0 20px rgba(0, 255, 102, 0.6);
+  transform: translateY(-2px);
+}
+
+@media (max-width: 640px) {
+  .summary-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+  .summary-checkout {
+    justify-content: space-between;
+  }
+}

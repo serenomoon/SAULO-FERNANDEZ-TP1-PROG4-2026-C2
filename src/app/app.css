@@ -1,0 +1,40 @@
+/* Estilos Globales Synthwave 80s Retro-Futurista */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&display=swap');
+
+:root {
+  --neon-cyan: #00f3ff;
+  --neon-magenta: #ff007f;
+  --neon-purple: #9d4edd;
+  --neon-yellow: #ffae00;
+  --bg-dark: #070510;
+  --bg-surface: #0e0a1f;
+  --bg-card: #150f2e;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-dark);
+  background-image: 
+    linear-gradient(rgba(0, 243, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 243, 255, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+  color: #f1f5f9;
+  font-family: 'Rajdhani', -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 100vh;
+}
+
+/* Scrollbar retro de neón */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #070510;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--neon-magenta), var(--neon-cyan));
+  border-radius: 4px;
+  box-shadow: 0 0 10px var(--neon-cyan);
+}

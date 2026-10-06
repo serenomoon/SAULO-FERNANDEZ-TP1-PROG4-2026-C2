@@ -1,0 +1,119 @@
+<div class="cine-container">
+  <!-- Header Terminal Candy Bar -->
+  <header class="terminal-header">
+    <div class="crt-screen-overlay"></div>
+    <div class="header-top-bar">
+      <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+      <span class="system-id">REFUELING & SNACK STATION // RN-07</span>
+      <span class="status-indicator"><span class="blink-dot"></span>LIVE CANDY BAR</span>
+    </div>
+
+    <h1 class="terminal-title">> CANDY BAR & COMBOS VIP</h1>
+    <p class="terminal-subtitle">SNACKS RECIÉN HECHOS, BEBIDAS HELADAS Y CANJE DE PUNTOS DE FIDELIZACIÓN (RN-07)</p>
+  </header>
+
+  <!-- Filtro por Categorías -->
+  <section class="control-console">
+    <div class="filter-chips">
+      <span class="filter-label">[CATEGORÍA]:</span>
+      <button 
+        class="chip" 
+        [class.active]="candyService.selectedCategory() === 'todos'"
+        (click)="setCategory('todos')"
+      >
+        TODOS
+      </button>
+      <button 
+        class="chip" 
+        [class.active]="candyService.selectedCategory() === 'combos'"
+        (click)="setCategory('combos')"
+      >
+        <i class="fas fa-fire"></i> COMBOS VIP
+      </button>
+      <button 
+        class="chip" 
+        [class.active]="candyService.selectedCategory() === 'pochoclos'"
+        (click)="setCategory('pochoclos')"
+      >
+        <i class="fas fa-box-open"></i> POCHOCLOS
+      </button>
+      <button 
+        class="chip" 
+        [class.active]="candyService.selectedCategory() === 'bebidas'"
+        (click)="setCategory('bebidas')"
+      >
+        <i class="fas fa-glass-whiskey"></i> BEBIDAS
+      </button>
+      <button 
+        class="chip" 
+        [class.active]="candyService.selectedCategory() === 'golosinas'"
+        (click)="setCategory('golosinas')"
+      >
+        <i class="fas fa-cookie"></i> GOLOSINAS
+      </button>
+    </div>
+  </section>
+
+  <!-- Grilla de Productos Candy -->
+  <main class="candy-grid">
+    <article *ngFor="let product of candyService.filteredProducts()" class="candy-card">
+      <div class="card-bracket top-l">+</div>
+      <div class="card-bracket top-r">+</div>
+
+      <div class="product-media">
+        <img 
+          [src]="product.imageUrl" 
+          [alt]="product.name" 
+          referrerpolicy="no-referrer"
+          (error)="onImageError($event)"
+          loading="lazy" 
+        />
+        <div class="crt-lines"></div>
+        <span *ngIf="product.isCombo" class="combo-badge">[ COMBO VIP ]</span>
+      </div>
+
+      <div class="card-content">
+        <h2 class="product-title">> {{ product.name | uppercase }}</h2>
+        <p class="product-desc">{{ product.description }}</p>
+
+        <div class="pricing-row">
+          <span class="product-price">${{ product.price }} ARS</span>
+          <span *ngIf="product.pointsCost" class="points-tag"><i class="fas fa-star text-amber-400"></i> {{ product.pointsCost }} PTS</span>
+        </div>
+
+        <!-- Selector de Cantidad -->
+        <div class="quantity-controls">
+          <button class="btn-qty" (click)="decrease(product)" [disabled]="getQuantity(product.id) === 0">-</button>
+          <span class="qty-value">{{ getQuantity(product.id) }}</span>
+          <button class="btn-qty" (click)="increase(product)">+</button>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <!-- Panel Inferior de Checkout -->
+  <footer class="order-summary-panel">
+    <div class="summary-content">
+      <div class="summary-details">
+        <span class="sum-title">> RESUMEN UNIFICADO DE COMPRA (RN-09):</span>
+        <div class="selected-summary">
+          <span>ENTRADAS: ${{ seatsService.totalAmount() }} ARS</span> | 
+          <span>CANDY BAR: ${{ candyService.candyTotal() }} ARS</span>
+        </div>
+      </div>
+
+      <div class="summary-checkout">
+        <div class="price-breakdown">
+          <span class="total-price">GRAN TOTAL: ${{ seatsService.totalAmount() + candyService.candyTotal() }} ARS</span>
+        </div>
+
+        <button 
+          class="btn-checkout" 
+          (click)="proceedToCheckout()"
+        >
+          PROCEDER AL PAGO & TICKET QR (RN-09) &gt;
+        </button>
+      </div>
+    </div>
+  </footer>
+</div>

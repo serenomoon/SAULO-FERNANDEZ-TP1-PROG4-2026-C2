@@ -1,0 +1,153 @@
+<div class="cine-container">
+  <!-- Terminal Header estilo Nostromo MU-TH-UR 6000 / Alien (1979) -->
+  <header class="terminal-header">
+    <div class="crt-screen-overlay"></div>
+    <div class="header-top-bar">
+      <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+      <span class="system-id">SYS.REF: MU-TH-UR-6000 // CINE-VIP-NET</span>
+      <span class="status-indicator"><span class="blink-dot"></span>ONLINE</span>
+    </div>
+    
+    <div class="header-main-title">
+      <h1 class="terminal-title">> TRANSMISIÓN DE CARTELERA</h1>
+      <p class="terminal-subtitle">ACCESO A CATÁLOGO CINEMATOGRÁFICO DE NAVE // SISTEMA PROYECCIÓN LÁSER 4D</p>
+    </div>
+  </header>
+
+  <!-- Control Console / Filtros Industriales -->
+  <section class="control-console">
+    <div class="console-corner top-left">+</div>
+    <div class="console-corner top-right">+</div>
+    
+    <div class="search-box">
+      <span class="prompt-symbol">> INPUT_SEARCH:</span>
+      <input 
+        type="text" 
+        placeholder="INGRESAR TÍTULO O PALABRA CLAVE..."
+        [value]="moviesService.searchTerm()"
+        (input)="onSearchChange($event)"
+      />
+    </div>
+
+    <div class="filters-group">
+      <!-- Filtro por Género -->
+      <div class="filter-chips">
+        <span class="filter-label">[GÉNERO]:</span>
+        <button 
+          class="chip" 
+          [class.active]="moviesService.selectedGenre() === 'todos'"
+          (click)="setGenre('todos')"
+        >
+          TODOS
+        </button>
+        <button 
+          *ngFor="let genre of moviesService.availableGenres()" 
+          class="chip"
+          [class.active]="moviesService.selectedGenre() === genre"
+          (click)="setGenre(genre)"
+        >
+          {{ genre | uppercase }}
+        </button>
+      </div>
+
+      <!-- Filtro por Clasificación Etaria -->
+      <div class="rating-filter">
+        <span class="filter-label">[CLASIFICACIÓN]:</span>
+        <button 
+          class="btn-rating" 
+          [class.active]="moviesService.selectedRating() === 'todos'"
+          (click)="setRating('todos')"
+        >
+          TODAS
+        </button>
+        <button 
+          class="btn-rating" 
+          [class.active]="moviesService.selectedRating() === 0"
+          (click)="setRating(0)"
+        >
+          ATP
+        </button>
+        <button 
+          class="btn-rating" 
+          [class.active]="moviesService.selectedRating() === 13"
+          (click)="setRating(13)"
+        >
+          +13
+        </button>
+        <button 
+          class="btn-rating" 
+          [class.active]="moviesService.selectedRating() === 18"
+          (click)="setRating(18)"
+        >
+          +18
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Estado de Carga CRT -->
+  <app-loading-spinner 
+    *ngIf="moviesService.isLoading()" 
+    message="CONECTANDO A BASE DE DATOS... TRANSMITIENDO CARTELERA EN VIVO"
+    subMessage="SISTEMA PROYECCIÓN MU-TH-UR 6000 // OPERATIVO">
+  </app-loading-spinner>
+
+  <!-- Estado Vacío -->
+  <div *ngIf="!moviesService.isLoading() && moviesService.filteredMovies().length === 0" class="empty-state">
+    <span class="empty-icon">[!]</span>
+    <h3>NO SE ENCONTRARON REGISTROS</h3>
+    <p>MODIFICAR PARÁMETROS DE BÚSQUEDA EN LA CONSOLA.</p>
+  </div>
+
+  <!-- Grilla de Películas Industrial -->
+  <main *ngIf="!moviesService.isLoading() && moviesService.filteredMovies().length > 0" class="movies-grid">
+    <article *ngFor="let movie of moviesService.filteredMovies()" class="movie-card">
+      <div class="card-bracket top-l">+</div>
+      <div class="card-bracket top-r">+</div>
+
+      <!-- Poster Monitor CRT -->
+      <div class="poster-wrapper">
+        <img 
+          [src]="movie.posterUrl" 
+          [alt]="movie.title" 
+          referrerpolicy="no-referrer"
+          (error)="onImageError($event)"
+          loading="lazy" 
+        />
+        <div class="crt-lines"></div>
+        <div class="badges-overlay">
+          <span *ngIf="movie.isRelease" class="badge badge-release">[ ESTRENO ]</span>
+          <span *ngIf="movie.isPresale" class="badge badge-presale">[ PREVENTA ]</span>
+          <span class="badge badge-rating" [ngClass]="'rating-' + movie.ageRating">
+            {{ movie.ageRating === 0 ? 'ATP' : '+' + movie.ageRating }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Telemetría & Datos -->
+      <div class="card-content">
+        <div class="meta-row">
+          <span class="duration">DUR: {{ movie.durationMinutes }}M</span>
+          <span class="rating-stars" *ngIf="movie.averageRating">SCORE: {{ movie.averageRating.toFixed(1) }}</span>
+        </div>
+
+        <h2 class="movie-title">> {{ movie.title | uppercase }}</h2>
+
+        <p class="synopsis">{{ movie.synopsis }}</p>
+
+        <!-- Formatos e Idiomas -->
+        <div class="formats-list">
+          <span *ngFor="let fmt of movie.formats" class="fmt-tag">[{{ fmt }}]</span>
+          <span *ngFor="let lang of movie.languages" class="lang-tag">[{{ lang }}]</span>
+        </div>
+
+        <!-- Botón Comando Terminal -->
+        <div class="card-action">
+          <a [routerLink]="['/movies', movie.id]" class="btn-terminal">
+            {{ movie.isPresale ? 'RESERVAR PREVENTA' : 'RESERVAR ENTRADAS' }}
+          </a>
+        </div>
+      </div>
+    </article>
+  </main>
+</div>

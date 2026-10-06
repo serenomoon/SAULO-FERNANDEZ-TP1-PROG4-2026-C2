@@ -1,0 +1,88 @@
+<nav class="synth-navbar">
+  <div class="laser-scanner-line"></div>
+
+  <div class="nav-container">
+    <!-- Brand / Logotipo NOSTROMO CINEMA -->
+    <a routerLink="/movies" class="nav-brand" title="NOSTROMO CINEMA - USCSS 180286">
+      <div class="nostromo-logo-wrapper">
+        <svg class="nostromo-wings-svg" viewBox="0 0 220 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Designation Top -->
+          <text x="110" y="12" text-anchor="middle" fill="#00a8ff" font-family="'Rajdhani', sans-serif" font-weight="700" font-size="10" letter-spacing="3">USCSS</text>
+          
+          <!-- NOSTROMO Main Title -->
+          <text x="110" y="34" text-anchor="middle" fill="#00a8ff" font-family="'Rajdhani', sans-serif" font-weight="900" font-size="24" letter-spacing="4">NOSTROMO</text>
+          
+          <!-- Wings Emblem Upper Bar -->
+          <path d="M 12 38 H 208" stroke="#00a8ff" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M 16 42 H 204" stroke="#00a8ff" stroke-width="1.5"/>
+          
+          <!-- Outer Wings Outline -->
+          <path d="M 16 42 C 35 64, 85 64, 104 48 L 110 48 L 116 48 C 135 64, 185 64, 204 42" stroke="#00a8ff" stroke-width="2" fill="none"/>
+          
+          <!-- Center Emblem Sphere -->
+          <circle cx="110" cy="48" r="6.5" fill="#080a0c" stroke="#00a8ff" stroke-width="2.5"/>
+          <circle cx="110" cy="48" r="2.5" fill="#00a8ff"/>
+          
+          <!-- Wing Ribs / Cut-lines -->
+          <path d="M 35 42 V 57 M 58 42 V 61 M 80 42 V 56 M 96 42 L 102 51" stroke="#00a8ff" stroke-width="1.2" opacity="0.9"/>
+          <path d="M 185 42 V 57 M 162 42 V 61 M 140 42 V 56 M 124 42 L 118 51" stroke="#00a8ff" stroke-width="1.2" opacity="0.9"/>
+          <path d="M 20 48 C 45 56, 80 56, 102 48" stroke="#00a8ff" stroke-width="1" opacity="0.8" fill="none"/>
+          <path d="M 200 48 C 175 56, 140 56, 118 48" stroke="#00a8ff" stroke-width="1" opacity="0.8" fill="none"/>
+          
+          <!-- Bottom Code -->
+          <text x="110" y="66" text-anchor="middle" fill="#00a8ff" font-family="'Share Tech Mono', monospace" font-size="7.5" letter-spacing="2" opacity="0.95">180286</text>
+        </svg>
+      </div>
+      <div class="brand-text-block">
+        <span class="brand-title-nostromo">NOSTROMO CINEMA</span>
+        <span class="brand-corp-tag">WEYLAND-YUTANI CORP // BUILDING BETTER WORLDS</span>
+      </div>
+    </a>
+
+    <!-- Enlaces de Navegación Animados -->
+    <div class="nav-links">
+      <a routerLink="/movies" routerLinkActive="active" class="nav-item">
+        <i class="fas fa-film nav-icon"></i>
+        <span class="nav-text">CARTELERA</span>
+      </a>
+
+      <a routerLink="/candy-bar" routerLinkActive="active" class="nav-item">
+        <i class="fas fa-store nav-icon"></i>
+        <span class="nav-text">CANDY BAR</span>
+      </a>
+
+      <!-- Acceso directo al Panel de Administración (Solo para Admins) -->
+      @if (authService.isAdmin()) {
+        <a routerLink="/admin" routerLinkActive="active" class="nav-item admin-badge">
+          <i class="fas fa-user-shield nav-icon"></i>
+          <span class="nav-text">PANEL ADMIN</span>
+        </a>
+      }
+
+      <!-- Si el usuario está autenticado: Mi Perfil + Cerrar Sesión -->
+      @if (authService.isAuthenticated()) {
+        <a routerLink="/profile" routerLinkActive="active" class="nav-item user-badge">
+          <i class="fas fa-user-circle nav-icon"></i>
+          <span class="nav-text">{{ authService.currentUser()?.firstName || 'MI PERFIL' }}</span>
+        </a>
+
+        <button (click)="authService.signOut()" class="nav-item btn-logout" title="Cerrar Sesión">
+          <i class="fas fa-sign-out-alt nav-icon"></i>
+          <span class="nav-text">SALIR</span>
+        </button>
+      } @else {
+        <!-- Si NO está autenticado: Botón de Acceso -->
+        <a routerLink="/auth/login" routerLinkActive="active" class="nav-item btn-login">
+          <i class="fas fa-lock nav-icon"></i>
+          <span class="nav-text">ACCESO</span>
+        </a>
+      }
+    </div>
+
+    <!-- Indicador de Telemetría y Rol Activo -->
+    <div class="nav-telemetry">
+      <span class="status-dot"></span>
+      <span class="status-text">{{ authService.isAuthenticated() ? (authService.currentUser()?.role?.toUpperCase() || 'USER') : 'SYS.ONLINE' }}</span>
+    </div>
+  </div>
+</nav>

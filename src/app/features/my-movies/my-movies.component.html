@@ -1,0 +1,141 @@
+<div class="cine-container">
+  <!-- Header Historial de Películas Vistas -->
+  <header class="terminal-header">
+    <div class="crt-screen-overlay"></div>
+    <div class="header-top-bar">
+      <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+      <span class="system-id">USER_HISTORY // MY_MOVIES_AND_REVIEWS</span>
+      <span class="status-indicator"><span class="blink-dot"></span>CRITIC_NODE</span>
+    </div>
+
+    <div class="header-title-row">
+      <div>
+        <h1 class="terminal-title">> HISTORIAL DE PELÍCULAS VISTAS Y RESEÑAS</h1>
+        <p class="terminal-subtitle">PUNTUACIÓN DE ESTRELLAS Y COMENTARIOS CORPORATIVOS DE ESPECTADORES VIP</p>
+      </div>
+
+      <a routerLink="/profile" class="btn-back-profile">
+        <i class="fas fa-arrow-left me-2"></i> VOLVER A MI PERFIL
+      </a>
+    </div>
+  </header>
+
+  <!-- Banner de Notificación -->
+  <div *ngIf="notificationMsg()" class="success-toast">
+    <i class="fas fa-check-circle me-2"></i> {{ notificationMsg() }}
+  </div>
+
+  <!-- Galería Visual de Películas Vistas -->
+  <main class="my-movies-layout">
+    <section class="section-block">
+      <h2 class="section-title">> PELÍCULAS REGISTRADAS EN TU HISTORIAL ({{ watchedMovies().length }})</h2>
+
+      <div *ngIf="watchedMovies().length === 0" class="empty-history-box">
+        <i class="fas fa-film empty-icon"></i>
+        <p class="empty-txt">AÚN NO HAS ASISTIDO A NINGUNA FUNCIÓN REGISTRADA CON TU CUENTA CLIENTE VIP.</p>
+        <a routerLink="/movies" class="btn-explore-movies">
+          <i class="fas fa-ticket-alt me-2"></i> EXPLORAR CARTELERA Y COMPRAR ENTRADA
+        </a>
+      </div>
+
+      <div class="watched-grid">
+        <div *ngFor="let item of watchedMovies()" class="watched-card">
+          <div class="card-bracket top-l">+</div>
+          <div class="card-bracket top-r">+</div>
+
+          <div class="poster-wrapper">
+            <img [src]="item.posterUrl" [alt]="item.movieTitle" class="watched-poster-img" referrerpolicy="no-referrer" />
+            <span class="viewed-badge"><i class="fas fa-check-double me-1"></i> VISTA</span>
+          </div>
+
+          <div class="watched-card-body">
+            <h3 class="movie-title">{{ item.movieTitle | uppercase }}</h3>
+            <span class="watch-date"><i class="far fa-calendar-alt me-1"></i> Función: {{ item.watchDate }}</span>
+
+            <!-- Estado de Reseña -->
+            <div *ngIf="item.userReview as rev" class="existing-review-box">
+              <div class="stars-row">
+                <i *ngFor="let s of getStarArray(rev.rating)" class="fas fa-star star-filled"></i>
+                <span class="rating-num">({{ rev.rating }}/5)</span>
+              </div>
+              <p class="review-comment">"{{ rev.comment }}"</p>
+              <button class="btn-edit-review" (click)="openReviewModal(item)">
+                <i class="fas fa-edit me-1"></i> EDITAR RESEÑA
+              </button>
+            </div>
+
+            <div *ngIf="!item.userReview" class="no-review-box">
+              <span class="no-review-lbl">Aún no dejaste tu calificación</span>
+              <button class="btn-add-review" (click)="openReviewModal(item)">
+                <i class="fas fa-star me-1"></i> DEJAR RESEÑA (RN-07)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reseñas Públicas de la Comunidad VIP -->
+    <section class="section-block mt-4">
+      <h2 class="section-title">> TODAS TUS RESEÑAS PUBLICADAS ({{ reviewsService.reviews().length }})</h2>
+
+      <div class="reviews-list">
+        <div *ngFor="let r of reviewsService.getReviewsForUser(currentUser?.id || '', currentUser?.email)" class="review-item-card">
+          <div class="rev-header">
+            <h4 class="rev-movie-name">{{ r.movieTitle | uppercase }}</h4>
+            <span class="rev-date">{{ r.createdAt }}</span>
+          </div>
+          <div class="stars-row">
+            <i *ngFor="let s of getStarArray(r.rating)" class="fas fa-star star-filled"></i>
+            <span class="rating-num">({{ r.rating }}/5 ESTRELLAS)</span>
+          </div>
+          <p class="rev-text">"{{ r.comment }}"</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL PARA PUBLICAR / EDITAR RESEÑA CON ESTRELLAS -->
+  <div *ngIf="selectedMovieForReview() as target" class="modal-backdrop" (click)="closeReviewModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="card-bracket top-l">+</div>
+      <div class="card-bracket top-r">+</div>
+
+      <h2 class="modal-title">> RESEÑA DE PELÍCULA</h2>
+      <p class="modal-subtitle">Escribí tu opinión sobre: <strong>{{ target.movieTitle | uppercase }}</strong></p>
+
+      <!-- Selector Interactivo de Estrellas -->
+      <div class="star-rating-selector">
+        <span class="selector-lbl">SELECCIONÁ TU CALIFICACIÓN:</span>
+        <div class="stars-picker" (mouseleave)="clearHoverRating()">
+          <i 
+            *ngFor="let starIndex of [1, 2, 3, 4, 5]" 
+            class="fas fa-star star-picker-icon"
+            [class.active]="starIndex <= (hoverRating() || ratingInput())"
+            (mouseenter)="setHoverRating(starIndex)"
+            (click)="setRating(starIndex)"
+          ></i>
+        </div>
+        <span class="rating-badge-active">{{ hoverRating() || ratingInput() }} DE 5 ESTRELLAS</span>
+      </div>
+
+      <!-- Comentario Escrito -->
+      <div class="form-group">
+        <label class="form-label">[COMENTARIO Y CRÍTICA DEL ESPECTADOR]:</label>
+        <textarea 
+          class="terminal-textarea" 
+          [(ngModel)]="commentInput" 
+          rows="4" 
+          placeholder="Escribí tu reseña sobre los efectos, actuación, calidad de proyección y sonido..."
+        ></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" (click)="closeReviewModal()">[ CANCELAR ]</button>
+        <button class="btn-submit-review" (click)="submitReview()">
+          <i class="fas fa-paper-plane me-2"></i> PUBLICAR RESEÑA CORPORATIVA &gt;
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,107 @@
+<div class="cine-container">
+  <div class="auth-card-wrapper">
+    <header class="terminal-header">
+      <div class="crt-screen-overlay"></div>
+      <div class="header-top-bar">
+        <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
+        <span class="system-id">USER_REGISTRATION // NEW_VIP_ACCOUNT</span>
+        <span class="status-indicator"><span class="blink-dot"></span>REGISTER_ACTIVE</span>
+      </div>
+
+      <h1 class="terminal-title">> REGISTRO DE NUEVO CLIENTE VIP</h1>
+      <p class="terminal-subtitle">REGÍSTRATE PARA OBTENER TU BILLETERA VIRTUAL, PUNTOS DE FIDELIZACIÓN Y UN 20% OFF CON CUPÓN BIENVENIDO20 (RN-04)</p>
+    </header>
+
+    <div *ngIf="errorMessage()" class="error-banner">
+      <i class="fas fa-exclamation-triangle me-2"></i> {{ errorMessage() }}
+    </div>
+
+    <div *ngIf="successMessage()" class="success-banner">
+      <i class="fas fa-check-circle me-2"></i> {{ successMessage() }}
+    </div>
+
+    <form (submit)="onSubmit(); $event.preventDefault()" class="auth-form">
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">[NOMBRE]:</label>
+          <input 
+            type="text" 
+            class="terminal-input" 
+            [(ngModel)]="firstName" 
+            name="firstName"
+            placeholder="EJ: ELLEN" 
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">[APELLIDO]:</label>
+          <input 
+            type="text" 
+            class="terminal-input" 
+            [(ngModel)]="lastName" 
+            name="lastName"
+            placeholder="EJ: RIPLEY" 
+          />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">[CORREO ELECTRÓNICO]:</label>
+        <div class="input-with-icon">
+          <i class="fas fa-envelope input-icon"></i>
+          <input 
+            type="email" 
+            class="terminal-input" 
+            [(ngModel)]="email" 
+            name="email"
+            placeholder="RIPLEY@WEYLAND-YUTANI.COM" 
+          />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">[CONTRASEÑA]:</label>
+          <div class="input-with-icon">
+            <i class="fas fa-lock input-icon"></i>
+            <input 
+              type="password" 
+              class="terminal-input" 
+              [(ngModel)]="password" 
+              name="password"
+              placeholder="••••••••••••" 
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">[CONFIRMAR CONTRASEÑA]:</label>
+          <div class="input-with-icon">
+            <i class="fas fa-shield-alt input-icon"></i>
+            <input 
+              type="password" 
+              class="terminal-input" 
+              [(ngModel)]="confirmPassword" 
+              name="confirmPassword"
+              placeholder="••••••••••••" 
+            />
+          </div>
+        </div>
+      </div>
+
+      <button 
+        type="submit" 
+        class="btn-submit" 
+        [disabled]="isSubmitting()"
+      >
+        <span *ngIf="!isSubmitting()"><i class="fas fa-user-plus me-2"></i>CONFIRMAR Y CREAR CUENTA CLIENTE &gt;</span>
+        <span *ngIf="isSubmitting()"><i class="fas fa-spinner fa-spin me-2"></i>CREANDO CUENTA VIP...</span>
+      </button>
+    </form>
+
+    <footer class="auth-footer">
+      <span>¿YA TIENES UNA CUENTA REGISTRADA?</span>
+      <a routerLink="/auth/login" class="link-login">INICIAR SESIÓN AQUÍ &gt;</a>
+    </footer>
+  </div>
+</div>

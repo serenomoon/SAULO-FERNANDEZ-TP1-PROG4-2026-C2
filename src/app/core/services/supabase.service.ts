@@ -18,4 +18,8 @@ export class SupabaseService {
   get supabase(): SupabaseClient {
     return this.client;
   }
+
+  get api(): SupabaseClient {
+    return this.client;
+  }
 }
