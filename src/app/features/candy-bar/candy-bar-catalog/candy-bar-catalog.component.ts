@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink, Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { CandyService } from '../../../core/services/candy.service';
 import { SeatsService } from '../../../core/services/seats.service';
 import { CandyProduct } from '../../../core/models/candy.model';
@@ -8,7 +8,7 @@ import { CandyProduct } from '../../../core/models/candy.model';
 @Component({
   selector: 'app-candy-bar-catalog',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule],
   templateUrl: './candy-bar-catalog.component.html',
   styleUrl: './candy-bar-catalog.component.css'
 })
