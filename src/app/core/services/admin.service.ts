@@ -191,13 +191,16 @@ export class AdminService {
   /**
    * Ejecuta la siembra completa (Seed) de películas, salas y perfiles demo en Supabase
    */
+  /**
+   * Ejecuta la siembra completa (Seed) de películas, salas, funciones y perfiles demo en Supabase
+   */
   async seedFullDatabase(): Promise<{ success: boolean; message: string }> {
     this.isSeeding.set(true);
-    this.seedStatusMessage.set('INICIANDO SIEMBRA DE DATOS EN SUPABASE...');
+    this.seedStatusMessage.set('INICIANDO SIEMBRA Y DATOS REALES EN SUPABASE...');
 
     try {
       // 1. Insertar Películas
-      this.seedStatusMessage.set('SUBIENDO 16 PELÍCULAS ICÓNICAS A LA BASE DE DATOS...');
+      this.seedStatusMessage.set('1/4 SUBIENDO PELÍCULAS ICÓNICAS A LA BASE DE DATOS...');
       const moviesPayload = SEED_MOVIES.map(m => ({
         id: m.id,
         title: m.title,
@@ -216,8 +219,56 @@ export class AdminService {
 
       await this.supabase.api.from('movies').upsert(moviesPayload);
 
-      // 2. Insertar Perfiles Demo
-      this.seedStatusMessage.set('CREANDO PERFILES Y CREDENCIALES DEMO EN SUPABASE...');
+      // 2. Insertar Salas (Rooms)
+      this.seedStatusMessage.set('2/4 CREANDO SALAS VIP Y PRINCIPALES EN SUPABASE...');
+      const roomsPayload = [
+        { id: '707ef7e3-3b20-49d7-9cd8-62eb74169d4c', name: 'Sala 1 - Principal (Dolby Atmos)', capacity: 400 },
+        { id: '47b723f1-885e-40a2-a539-523113db7b84', name: 'Sala 2 - VIP Experience', capacity: 200 }
+      ];
+      await this.supabase.api.from('rooms').upsert(roomsPayload);
+
+      // 3. Insertar Funciones Reales (Showtimes) para los próximos 7 Días
+      this.seedStatusMessage.set('3/4 GENERANDO HORARIOS Y PROYECCIONES REALES EN DB...');
+      const today = new Date();
+      const showtimesPayload: any[] = [];
+
+      SEED_MOVIES.forEach((movie) => {
+        const formats = (movie.formats && movie.formats.length > 0) ? movie.formats : ['2D'];
+        const languages = (movie.languages && movie.languages.length > 0) ? movie.languages : ['Subtitulada'];
+
+        for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+          const hours = [16, 19, 22];
+
+          hours.forEach((hour, idx) => {
+            const start = new Date(today);
+            start.setDate(today.getDate() + dayOffset);
+            start.setHours(hour, 30, 0, 0);
+
+            const end = new Date(start);
+            end.setHours(start.getHours() + 2, start.getMinutes() + 15);
+
+            const room = roomsPayload[idx % roomsPayload.length];
+            const format = formats[idx % formats.length];
+            const language = languages[idx % languages.length];
+
+            showtimesPayload.push({
+              movie_id: movie.id,
+              room_id: room.id,
+              start_time: start.toISOString(),
+              end_time: end.toISOString(),
+              format: format,
+              language: language,
+              base_ticket_price: room.name.includes('VIP') ? 6000 : 4500,
+              is_available: true
+            });
+          });
+        }
+      });
+
+      await this.supabase.api.from('showtimes').upsert(showtimesPayload);
+
+      // 4. Insertar Perfiles Demo
+      this.seedStatusMessage.set('4/4 REGISTRANDO CREDENCIALES Y PERFILES...');
       const profilesPayload = SEED_PROFILES.map(p => ({
         id: p.id,
         email: p.email,
@@ -234,10 +285,12 @@ export class AdminService {
 
       await this.supabase.api.from('profiles').upsert(profilesPayload);
 
-      // 3. Registrar Log de Auditoría
+      // Re-fetch películas en servicio local
+      await this.moviesService.fetchMovies();
+
       this.logAuditAction('DATABASE_SEED', 'Siembra ejecutada por Administrador desde la consola');
 
-      const msg = 'SEEMBRA Y SINCRONIZACIÓN DE BASE DE DATOS COMPLETADA CON ÉXITO.';
+      const msg = '¡SIEMBRA COMPLETA Y FUNCIONES REGISTRADAS EN SUPABASE CON ÉXITO!';
       this.seedStatusMessage.set(msg);
       return { success: true, message: msg };
 

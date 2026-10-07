@@ -1,153 +1,185 @@
 <div class="cine-container">
-  <!-- Terminal Header estilo Nostromo MU-TH-UR 6000 / Alien (1979) -->
-  <header class="terminal-header">
-    <div class="crt-screen-overlay"></div>
-    <div class="header-top-bar">
-      <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
-      <span class="system-id">SYS.REF: MU-TH-UR-6000 // CINE-VIP-NET</span>
-      <span class="status-indicator"><span class="blink-dot"></span>ONLINE</span>
-    </div>
-    
-    <div class="header-main-title">
-      <h1 class="terminal-title">> TRANSMISIÓN DE CARTELERA</h1>
-      <p class="terminal-subtitle">ACCESO A CATÁLOGO CINEMATOGRÁFICO DE NAVE // SISTEMA PROYECCIÓN LÁSER 4D</p>
-    </div>
-  </header>
 
-  <!-- Control Console / Filtros Industriales -->
-  <section class="control-console">
-    <div class="console-corner top-left">+</div>
-    <div class="console-corner top-right">+</div>
-    
-    <div class="search-box">
-      <span class="prompt-symbol">> INPUT_SEARCH:</span>
-      <input 
-        type="text" 
-        placeholder="INGRESAR TÍTULO O PALABRA CLAVE..."
-        [value]="moviesService.searchTerm()"
-        (input)="onSearchChange($event)"
-      />
-    </div>
-
-    <div class="filters-group">
-      <!-- Filtro por Género -->
-      <div class="filter-chips">
-        <span class="filter-label">[GÉNERO]:</span>
-        <button 
-          class="chip" 
-          [class.active]="moviesService.selectedGenre() === 'todos'"
-          (click)="setGenre('todos')"
-        >
-          TODOS
-        </button>
-        <button 
-          *ngFor="let genre of moviesService.availableGenres()" 
-          class="chip"
-          [class.active]="moviesService.selectedGenre() === genre"
-          (click)="setGenre(genre)"
-        >
-          {{ genre | uppercase }}
-        </button>
+  <!-- SECTION 1: TOP PROMO CAROUSEL (Estilo Nitehawk Carousel Loop Infinito Unfiltered) -->
+  <section class="promo-carousel-wrapper" *ngIf="moviesService.movies().length > 0">
+    <div class="promo-carousel-track">
+      <!-- Primer Set -->
+      <div *ngFor="let movie of moviesService.movies(); let idx = index" class="promo-card-item"
+        [style.backgroundImage]="'url(' + movie.posterUrl + ')'" [routerLink]="['/movies', getMovieSlug(movie.title)]">
+        <div class="promo-card-overlay"></div>
+        <div class="promo-card-content">
+          <div class="promo-card-date">
+            <span class="p-month">OCT</span>
+            <span class="p-day">{{ 7 + (idx % 7) }}</span>
+          </div>
+          <div class="promo-card-title">{{ movie.title | uppercase }}</div>
+        </div>
       </div>
 
-      <!-- Filtro por Clasificación Etaria -->
-      <div class="rating-filter">
-        <span class="filter-label">[CLASIFICACIÓN]:</span>
-        <button 
-          class="btn-rating" 
-          [class.active]="moviesService.selectedRating() === 'todos'"
-          (click)="setRating('todos')"
-        >
-          TODAS
-        </button>
-        <button 
-          class="btn-rating" 
-          [class.active]="moviesService.selectedRating() === 0"
-          (click)="setRating(0)"
-        >
-          ATP
-        </button>
-        <button 
-          class="btn-rating" 
-          [class.active]="moviesService.selectedRating() === 13"
-          (click)="setRating(13)"
-        >
-          +13
-        </button>
-        <button 
-          class="btn-rating" 
-          [class.active]="moviesService.selectedRating() === 18"
-          (click)="setRating(18)"
-        >
-          +18
-        </button>
+      <!-- Segundo Set para Loop Infinito Continuo -->
+      <div *ngFor="let movie of moviesService.movies(); let idx = index" class="promo-card-item"
+        [style.backgroundImage]="'url(' + movie.posterUrl + ')'" [routerLink]="['/movies', getMovieSlug(movie.title)]">
+        <div class="promo-card-overlay"></div>
+        <div class="promo-card-content">
+          <div class="promo-card-date">
+            <span class="p-month">OCT</span>
+            <span class="p-day">{{ 7 + (idx % 7) }}</span>
+          </div>
+          <div class="promo-card-title">{{ movie.title | uppercase }}</div>
+        </div>
       </div>
     </div>
   </section>
 
+  <!-- SECTION 2: DATE SELECTOR TAB BAR (Estilo Nitehawk Tab Bar) -->
+  <section class="date-bar-nitehawk">
+    <div class="date-tabs-container">
+      <button class="date-nav-btn date-nav-prev" (click)="prevDateTabs()" [disabled]="dateOffsetStart() === 0" title="Días anteriores">
+        <i class="fas fa-chevron-left"></i>
+      </button>
+
+      <div class="date-tabs-wrapper">
+        <button *ngFor="let tab of visibleDateTabs()" class="date-tab-btn"
+          [class.active]="selectedDateOffset() === tab.offset" (click)="selectDate(tab.offset)">
+          <span class="tab-label">{{ tab.label }}</span>
+          <span class="tab-sub">{{ tab.subLabel }}</span>
+        </button>
+      </div>
+
+      <button class="date-nav-btn date-nav-next" (click)="nextDateTabs()" [disabled]="dateOffsetStart() >= availableDates().length - 5" title="Días siguientes">
+        <i class="fas fa-chevron-right"></i>
+      </button>
+
+      <button class="calendar-btn-icon" (click)="openCalendarModal()" title="Ver Calendario Completo">
+        <i class="far fa-calendar-alt"></i>
+      </button>
+    </div>
+  </section>
+
+  <!-- SECTION 3: CONTROL CONSOLE (Terminal MU-TH-UR 6000 / Buscador y Filtros) -->
+  <section class="control-console">
+    <div class="search-box">
+      <span class="prompt-symbol">>INPUT_SEARCH:</span>
+      <input type="text" placeholder="INGRESAR TÍTULO O PALABRA CLAVE..." [value]="moviesService.searchTerm()"
+        (input)="onSearchChange($event)" />
+    </div>
+
+    <div class="filter-chips">
+      <span class="filter-label">[GÉNERO]:</span>
+      <button class="chip" [class.active]="moviesService.selectedGenre() === 'todos'" (click)="setGenre('todos')">
+        TODOS
+      </button>
+      <button *ngFor="let genre of moviesService.availableGenres()" class="chip"
+        [class.active]="moviesService.selectedGenre() === genre" (click)="setGenre(genre)">
+        {{ genre | uppercase }}
+      </button>
+    </div>
+  </section>
+
   <!-- Estado de Carga CRT -->
-  <app-loading-spinner 
-    *ngIf="moviesService.isLoading()" 
-    message="CONECTANDO A BASE DE DATOS... TRANSMITIENDO CARTELERA EN VIVO"
-    subMessage="SISTEMA PROYECCIÓN MU-TH-UR 6000 // OPERATIVO">
+  <app-loading-spinner *ngIf="moviesService.isLoading()" message="CONECTANDO A BASE DE DATOS MU-TH-UR 6000..."
+    subMessage="CINE VIP // NOSTROMO ONLINE">
   </app-loading-spinner>
 
   <!-- Estado Vacío -->
-  <div *ngIf="!moviesService.isLoading() && moviesService.filteredMovies().length === 0" class="empty-state">
+  <div *ngIf="!moviesService.isLoading() && displayMovies().length === 0" class="empty-state">
     <span class="empty-icon">[!]</span>
-    <h3>NO SE ENCONTRARON REGISTROS</h3>
-    <p>MODIFICAR PARÁMETROS DE BÚSQUEDA EN LA CONSOLA.</p>
+    <h3>NO SE ENCONTRARON REGISTROS O FUNCIONES</h3>
+    <p>MODIFICAR LA FECHA SELECCIONADA O LOS PARÁMETROS DE BÚSQUEDA EN LA CONSOLA.</p>
   </div>
 
-  <!-- Grilla de Películas Industrial -->
-  <main *ngIf="!moviesService.isLoading() && moviesService.filteredMovies().length > 0" class="movies-grid">
-    <article *ngFor="let movie of moviesService.filteredMovies()" class="movie-card">
-      <div class="card-bracket top-l">+</div>
-      <div class="card-bracket top-r">+</div>
+  <!-- SECTION 4: GRILLA 2 COLUMNAS DE PELÍCULAS (Estilo Nitehawk + Verde Nostromo CRT) -->
+  <main *ngIf="!moviesService.isLoading() && displayMovies().length > 0" class="movies-grid-2col">
+    <article *ngFor="let movie of displayMovies()" class="nitehawk-movie-card">
 
-      <!-- Poster Monitor CRT -->
-      <div class="poster-wrapper">
-        <img 
-          [src]="movie.posterUrl" 
-          [alt]="movie.title" 
-          referrerpolicy="no-referrer"
-          (error)="onImageError($event)"
-          loading="lazy" 
-        />
-        <div class="crt-lines"></div>
-        <div class="badges-overlay">
+      <!-- Banner Panorámico con Título Overlay + Rayas CRT -->
+      <div class="movie-banner-wrapper" [routerLink]="['/movies', getMovieSlug(movie.title)]">
+        <img [src]="movie.posterUrl" [alt]="movie.title" referrerpolicy="no-referrer" (error)="onImageError($event)"
+          loading="lazy" />
+        <!-- Rayas CRT estilo Alien (1979) -->
+        <div class="crt-banner-lines"></div>
+        <div class="banner-gradient-overlay"></div>
+
+        <!-- Título Overlay en Verde Nostromo / Blanco -->
+        <h2 class="banner-movie-title">{{ movie.title | uppercase }}</h2>
+
+        <div class="banner-badges">
           <span *ngIf="movie.isRelease" class="badge badge-release">[ ESTRENO ]</span>
-          <span *ngIf="movie.isPresale" class="badge badge-presale">[ PREVENTA ]</span>
-          <span class="badge badge-rating" [ngClass]="'rating-' + movie.ageRating">
-            {{ movie.ageRating === 0 ? 'ATP' : '+' + movie.ageRating }}
-          </span>
+          <span class="badge badge-rating">{{ movie.ageRating === 0 ? 'ATP' : '+' + movie.ageRating }}</span>
         </div>
       </div>
 
-      <!-- Telemetría & Datos -->
-      <div class="card-content">
-        <div class="meta-row">
-          <span class="duration">DUR: {{ movie.durationMinutes }}M</span>
-          <span class="rating-stars" *ngIf="movie.averageRating">SCORE: {{ movie.averageRating.toFixed(1) }}</span>
-        </div>
-
-        <h2 class="movie-title">> {{ movie.title | uppercase }}</h2>
-
-        <p class="synopsis">{{ movie.synopsis }}</p>
-
-        <!-- Formatos e Idiomas -->
-        <div class="formats-list">
-          <span *ngFor="let fmt of movie.formats" class="fmt-tag">[{{ fmt }}]</span>
-          <span *ngFor="let lang of movie.languages" class="lang-tag">[{{ lang }}]</span>
-        </div>
-
-        <!-- Botón Comando Terminal -->
-        <div class="card-action">
-          <a [routerLink]="['/movies', movie.id]" class="btn-terminal">
-            {{ movie.isPresale ? 'RESERVAR PREVENTA' : 'RESERVAR ENTRADAS' }}
-          </a>
-        </div>
+      <!-- Botones de Funciones / Horarios Abajo de la Imagen (Filtrados por la Fecha Seleccionada) -->
+      <div class="movie-showtimes-bar">
+        @if (getShowtimesForMovieAndSelectedDate(movie.id).length) {
+        <a *ngFor="let st of getShowtimesForMovieAndSelectedDate(movie.id)" [routerLink]="['/seats', st.id]" class="st-btn"
+          [title]="st.roomName + ' - ' + st.format + ' (' + st.language + ') - $' + st.baseTicketPrice">
+          <span class="st-time">{{ st.startTime | date:'HH:mm' }} hs</span>
+          <span class="st-fmt-tag" [ngClass]="'fmt-' + st.format.toLowerCase()">[{{ st.format }}]</span>
+        </a>
+        } @else {
+        <a [routerLink]="['/movies', getMovieSlug(movie.title)]" class="st-btn st-btn-full st-btn-nostromo-loading"
+          title="Consultar Programación y Cartelera">
+          <span class="nostromo-scan-dot"></span>
+          <span class="nostromo-btn-text">[ > LEYENDO PROGRAMACIÓN MU-TH-UR 6000... ]</span>
+        </a>
+        }
       </div>
+
     </article>
   </main>
+
+  <!-- MODAL DE CALENDARIO CUSTOM CINE VIP -->
+  <div class="calendar-modal-overlay" *ngIf="showCalendarModal()" (click)="closeCalendarModal()">
+    <div class="calendar-modal-content" (click)="$event.stopPropagation()">
+      <div class="calendar-modal-header">
+        <div class="modal-title">
+          <i class="far fa-calendar-alt"></i>
+          <span>SELECCIONAR FECHA</span>
+        </div>
+        <button class="modal-close-btn" (click)="closeCalendarModal()" title="Cerrar">&times;</button>
+      </div>
+
+      <div class="calendar-month-bar">
+        <button class="month-nav-btn" (click)="prevCalendarMonth()" title="Mes anterior">
+          <i class="fas fa-chevron-left"></i>
+        </button>
+        <span class="month-title">{{ calendarMonthTitle() }}</span>
+        <button class="month-nav-btn" (click)="nextCalendarMonth()" title="Mes siguiente">
+          <i class="fas fa-chevron-right"></i>
+        </button>
+      </div>
+
+      <div class="calendar-weekdays-grid">
+        <span>LU</span>
+        <span>MA</span>
+        <span>MI</span>
+        <span>JU</span>
+        <span>VI</span>
+        <span>SÁ</span>
+        <span>DO</span>
+      </div>
+
+      <div class="calendar-days-grid">
+        <button
+          *ngFor="let cell of calendarDaysMatrix()"
+          class="calendar-day-cell"
+          [class.other-month]="!cell.isCurrentMonth"
+          [class.available]="cell.isAvailable"
+          [class.unavailable]="!cell.isAvailable"
+          [class.today]="cell.isToday"
+          [class.selected]="cell.isSelected"
+          [disabled]="!cell.isAvailable"
+          (click)="selectCalendarCell(cell)"
+        >
+          <span class="day-num">{{ cell.dayNumber }}</span>
+        </button>
+      </div>
+
+      <div class="calendar-modal-footer">
+        <button class="modal-footer-btn btn-today" (click)="jumpToToday()">IR A HOY</button>
+        <button class="modal-footer-btn btn-close" (click)="closeCalendarModal()">CANCELAR</button>
+      </div>
+    </div>
+  </div>
 </div>

@@ -1,11 +1,4 @@
 <div class="cine-container">
-  <!-- Botón Regreso Terminal -->
-  <div class="nav-bar-top">
-    <a routerLink="/movies" class="btn-back">
-      &lt; REGRESAR A TERMINAL DE CARTELERA
-    </a>
-  </div>
-
   <!-- Carga -->
   <div *ngIf="isLoading()" class="loading-state">
     <div class="terminal-loader">[ CARGANDO DATOS TÉCNICOS Y FUNCIONES... ]</div>
@@ -20,6 +13,7 @@
 
   <!-- Detalle de Película & Selección de Funciones -->
   <main *ngIf="!isLoading() && movie()" class="movie-detail-layout">
+
     <!-- Columna Izquierda: Monitor CRT & Afiche Oficial -->
     <aside class="poster-section">
       <div class="poster-card">

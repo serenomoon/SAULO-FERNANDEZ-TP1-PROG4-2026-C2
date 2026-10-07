@@ -1,9 +1,29 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal, OnInit, effect, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { MoviesService } from '../../../core/services/movies.service';
+import { MoviesService, slugify } from '../../../core/services/movies.service';
+import { ShowtimesService } from '../../../core/services/showtimes.service';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { Showtime } from '../../../core/models/showtime.model';
+import { Movie } from '../../../core/models/movie.model';
+
+export interface DateTab {
+  offset: number;
+  label: string;
+  subLabel: string;
+  fullDateStr: string;
+}
+
+export interface CalendarDayCell {
+  dayNumber: number;
+  fullDateStr: string;
+  isCurrentMonth: boolean;
+  isAvailable: boolean;
+  isToday: boolean;
+  isSelected: boolean;
+  offset: number;
+}
 
 @Component({
   selector: 'app-movie-list',
@@ -12,9 +32,241 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
   templateUrl: './movie-list.component.html',
   styleUrl: './movie-list.component.css'
 })
-export class MovieListComponent {
+export class MovieListComponent implements OnInit {
   readonly moviesService = inject(MoviesService);
+  readonly showtimesService = inject(ShowtimesService);
+
   readonly fallbackImage = 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=600&auto=format&fit=crop';
+
+  readonly availableDates = signal<DateTab[]>([]);
+  readonly selectedDateOffset = signal<number>(0);
+  readonly dateOffsetStart = signal<number>(0);
+
+  // Estado del Modal de Calendario Custom
+  readonly showCalendarModal = signal<boolean>(false);
+  readonly calendarViewDate = signal<Date>(new Date());
+
+  readonly calendarMonthTitle = computed<string>(() => {
+    const d = this.calendarViewDate();
+    const monthNames = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+    return `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+  });
+
+  readonly calendarDaysMatrix = computed<CalendarDayCell[]>(() => {
+    const viewDate = this.calendarViewDate();
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth();
+
+    const firstDay = new Date(year, month, 1);
+    const startDayOfWeek = (firstDay.getDay() + 6) % 7; // Lunes = 0, Domingo = 6
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+    const todayStr = this.formatDateToYMD(new Date());
+    const available = this.availableDates();
+    const cells: CalendarDayCell[] = [];
+
+    // Días del mes anterior
+    for (let i = startDayOfWeek - 1; i >= 0; i--) {
+      const dayNum = daysInPrevMonth - i;
+      const prevDate = new Date(year, month - 1, dayNum);
+      const fullDateStr = this.formatDateToYMD(prevDate);
+      const tab = available.find(t => t.fullDateStr === fullDateStr);
+
+      cells.push({
+        dayNumber: dayNum,
+        fullDateStr,
+        isCurrentMonth: false,
+        isAvailable: !!tab,
+        isToday: fullDateStr === todayStr,
+        isSelected: tab ? tab.offset === this.selectedDateOffset() : false,
+        offset: tab ? tab.offset : -1
+      });
+    }
+
+    // Días del mes actual
+    for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+      const currDate = new Date(year, month, dayNum);
+      const fullDateStr = this.formatDateToYMD(currDate);
+      const tab = available.find(t => t.fullDateStr === fullDateStr);
+
+      cells.push({
+        dayNumber: dayNum,
+        fullDateStr,
+        isCurrentMonth: true,
+        isAvailable: !!tab,
+        isToday: fullDateStr === todayStr,
+        isSelected: tab ? tab.offset === this.selectedDateOffset() : false,
+        offset: tab ? tab.offset : -1
+      });
+    }
+
+    // Completar la grilla con días del mes siguiente
+    const remaining = (7 - (cells.length % 7)) % 7;
+    for (let dayNum = 1; dayNum <= remaining; dayNum++) {
+      const nextDate = new Date(year, month + 1, dayNum);
+      const fullDateStr = this.formatDateToYMD(nextDate);
+      const tab = available.find(t => t.fullDateStr === fullDateStr);
+
+      cells.push({
+        dayNumber: dayNum,
+        fullDateStr,
+        isCurrentMonth: false,
+        isAvailable: !!tab,
+        isToday: fullDateStr === todayStr,
+        isSelected: tab ? tab.offset === this.selectedDateOffset() : false,
+        offset: tab ? tab.offset : -1
+      });
+    }
+
+    return cells;
+  });
+
+  // Ventana visible de 5 pestañas de fechas para la barra estilo carrusel
+  readonly visibleDateTabs = computed<DateTab[]>(() => {
+    const all = this.availableDates();
+    const start = Math.min(this.dateOffsetStart(), Math.max(0, all.length - 5));
+    return all.slice(start, start + 5);
+  });
+
+  // Mapa de funciones por ID de película
+  readonly movieShowtimesMap = signal<Record<string, Showtime[]>>({});
+
+  // Películas filtradas por búsqueda, género Y disponibilidad de funciones en la fecha elegida
+  readonly displayMovies = computed<Movie[]>(() => {
+    const filtered = this.moviesService.filteredMovies();
+    if (Object.keys(this.movieShowtimesMap()).length === 0) {
+      return filtered;
+    }
+
+    return filtered.filter(movie => {
+      const showtimesOnDate = this.getShowtimesForMovieAndSelectedDate(movie.id);
+      return showtimesOnDate.length > 0;
+    });
+  });
+
+  constructor() {
+    effect(() => {
+      const movies = this.moviesService.movies();
+      if (movies.length > 0) {
+        this.loadShowtimesForMovies();
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    this.generateDateTabs();
+    this.loadShowtimesForMovies();
+  }
+
+  private formatDateToYMD(d: Date): string {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private generateDateTabs(): void {
+    const tabs: DateTab[] = [];
+    const today = new Date();
+    const dayNames = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
+    const monthNames = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() + i);
+
+      const label = i === 0 ? 'HOY' : i === 1 ? 'MAÑANA' : dayNames[d.getDay()];
+      const subLabel = `${d.getDate()} ${monthNames[d.getMonth()]}`;
+      const fullDateStr = this.formatDateToYMD(d);
+
+      tabs.push({ offset: i, label, subLabel, fullDateStr });
+    }
+
+    this.availableDates.set(tabs);
+  }
+
+  prevDateTabs(): void {
+    this.dateOffsetStart.update(val => Math.max(0, val - 1));
+  }
+
+  nextDateTabs(): void {
+    this.dateOffsetStart.update(val => Math.min(this.availableDates().length - 5, val + 1));
+  }
+
+  openCalendarModal(): void {
+    this.calendarViewDate.set(new Date());
+    this.showCalendarModal.set(true);
+  }
+
+  closeCalendarModal(): void {
+    this.showCalendarModal.set(false);
+  }
+
+  prevCalendarMonth(): void {
+    const current = this.calendarViewDate();
+    this.calendarViewDate.set(new Date(current.getFullYear(), current.getMonth() - 1, 1));
+  }
+
+  nextCalendarMonth(): void {
+    const current = this.calendarViewDate();
+    this.calendarViewDate.set(new Date(current.getFullYear(), current.getMonth() + 1, 1));
+  }
+
+  selectCalendarCell(cell: CalendarDayCell): void {
+    if (!cell.isAvailable || cell.offset < 0) return;
+
+    this.selectedDateOffset.set(cell.offset);
+    const newStart = Math.max(0, Math.min(cell.offset, this.availableDates().length - 5));
+    this.dateOffsetStart.set(newStart);
+    this.closeCalendarModal();
+  }
+
+  jumpToToday(): void {
+    this.selectedDateOffset.set(0);
+    this.dateOffsetStart.set(0);
+    this.closeCalendarModal();
+  }
+
+  onCustomDateSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (!input.value) return;
+
+    const selectedYmd = input.value;
+    const tabIndex = this.availableDates().findIndex(t => t.fullDateStr === selectedYmd);
+
+    if (tabIndex >= 0) {
+      this.selectedDateOffset.set(tabIndex);
+      const newStart = Math.max(0, Math.min(tabIndex, this.availableDates().length - 5));
+      this.dateOffsetStart.set(newStart);
+    }
+  }
+
+  async loadShowtimesForMovies(): Promise<void> {
+    const movies = this.moviesService.movies();
+    const map: Record<string, Showtime[]> = {};
+
+    for (const m of movies) {
+      map[m.id] = await this.showtimesService.getShowtimesForMovie(m.id);
+    }
+    this.movieShowtimesMap.set(map);
+  }
+
+  getShowtimesForMovieAndSelectedDate(movieId: string): Showtime[] {
+    const allSts = this.movieShowtimesMap()[movieId] || [];
+    const tabs = this.availableDates();
+    const currentTab = tabs.find(t => t.offset === this.selectedDateOffset());
+    if (!currentTab) return [];
+
+    return allSts.filter(st => {
+      const d = new Date(st.startTime);
+      return this.formatDateToYMD(d) === currentTab.fullDateStr;
+    });
+  }
+
+  selectDate(offset: number): void {
+    this.selectedDateOffset.set(offset);
+  }
 
   onSearchChange(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
@@ -27,6 +279,10 @@ export class MovieListComponent {
 
   setRating(rating: number | 'todos'): void {
     this.moviesService.selectedRating.set(rating);
+  }
+
+  getMovieSlug(title: string): string {
+    return slugify(title);
   }
 
   onImageError(event: Event): void {

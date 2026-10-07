@@ -2,6 +2,19 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { Movie } from '../models/movie.model';
 
+export function slugify(text: string): string {
+  if (!text) return '';
+  return text
+    .toString()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/[^\w\-]+/g, '')
+    .replace(/\-\-+/g, '-');
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -93,6 +106,13 @@ export class MoviesService {
   }
 
   async getMovieById(id: string): Promise<Movie | null> {
-    return this.movies().find(m => m.id === id) || null;
+    return this.getMovieByIdOrSlug(id);
+  }
+
+  async getMovieByIdOrSlug(idOrSlug: string): Promise<Movie | null> {
+    if (this.movies().length === 0) {
+      await this.fetchMovies();
+    }
+    return this.movies().find(m => m.id === idOrSlug || slugify(m.title) === idOrSlug) || null;
   }
 }

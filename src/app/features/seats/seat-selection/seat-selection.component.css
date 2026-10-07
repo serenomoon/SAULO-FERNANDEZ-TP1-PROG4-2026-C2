@@ -8,7 +8,7 @@
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 1.5rem 1.5rem 6rem;
+  padding: 1.5rem 1.5rem 3rem;
   color: #d1d5db;
   font-family: 'Share Tech Mono', monospace, sans-serif;
   box-sizing: border-box;
@@ -52,7 +52,10 @@
 
 .crt-screen-overlay {
   position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 255, 102, 0.04) 50%);
   background-size: 100% 4px;
   pointer-events: none;
@@ -66,11 +69,31 @@
   margin-bottom: 0.5rem;
 }
 
-.corp-tag { color: var(--terminal-amber); font-weight: bold; }
-.status-indicator { color: var(--terminal-green); display: flex; align-items: center; gap: 0.4rem; }
-.blink-dot { width: 8px; height: 8px; background: var(--terminal-green); border-radius: 50%; animation: blink 1.2s infinite; }
+.corp-tag {
+  color: var(--terminal-amber);
+  font-weight: bold;
+}
 
-@keyframes blink { 50% { opacity: 0.3; } }
+.status-indicator {
+  color: var(--terminal-green);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.blink-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--terminal-green);
+  border-radius: 50%;
+  animation: blink 1.2s infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
+}
 
 .terminal-title {
   font-family: 'VT323', monospace;
@@ -116,11 +139,36 @@
   border: 1px solid var(--industrial-border);
 }
 
-.seat-sample.disponible { background: #080a0c; border-color: var(--terminal-green); color: var(--terminal-green); }
-.seat-sample.seleccionada { background: var(--terminal-green); color: #080a0c; font-weight: bold; box-shadow: 0 0 10px var(--terminal-green); }
-.seat-sample.ocupada { background: #334155; border-color: #475569; opacity: 0.4; }
-.seat-sample.accessible { background: #080a0c; border-color: #00f3ff; color: #00f3ff; }
-.seat-sample.vip { background: #080a0c; border-color: var(--terminal-amber); color: var(--terminal-amber); }
+.seat-sample.disponible {
+  background: #080a0c;
+  border-color: var(--terminal-green);
+  color: var(--terminal-green);
+}
+
+.seat-sample.seleccionada {
+  background: var(--terminal-green);
+  color: #080a0c;
+  font-weight: bold;
+  box-shadow: 0 0 10px var(--terminal-green);
+}
+
+.seat-sample.ocupada {
+  background: #334155;
+  border-color: #475569;
+  opacity: 0.4;
+}
+
+.seat-sample.accessible {
+  background: #080a0c;
+  border-color: #00f3ff;
+  color: #00f3ff;
+}
+
+.seat-sample.vip {
+  background: #080a0c;
+  border-color: var(--terminal-amber);
+  color: var(--terminal-amber);
+}
 
 /* Pantalla Curva */
 .screen-wrapper {
@@ -173,6 +221,28 @@
   gap: 0.35rem;
 }
 
+.seat-spacer {
+  width: 28px;
+  height: 28px;
+  visibility: hidden;
+  flex-shrink: 0;
+}
+
+.aisle-gap {
+  width: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.aisle-line {
+  width: 2px;
+  height: 100%;
+  background: rgba(0, 168, 255, 0.2);
+  border-radius: 1px;
+}
+
 .seat-btn {
   width: 28px;
   height: 28px;
@@ -190,11 +260,26 @@
   padding: 0;
 }
 
-.seat-btn.disponible { border-color: rgba(0, 255, 102, 0.4); color: var(--terminal-green); }
-.seat-btn.disponible:hover { border-color: var(--terminal-green); background: rgba(0, 255, 102, 0.15); box-shadow: 0 0 8px rgba(0, 255, 102, 0.4); }
+.seat-btn.disponible {
+  border-color: rgba(0, 255, 102, 0.4);
+  color: var(--terminal-green);
+}
 
-.seat-btn.accessible { border-color: #00f3ff; color: #00f3ff; }
-.seat-btn.vip { border-color: var(--terminal-amber); color: var(--terminal-amber); }
+.seat-btn.disponible:hover {
+  border-color: var(--terminal-green);
+  background: rgba(0, 255, 102, 0.15);
+  box-shadow: 0 0 8px rgba(0, 255, 102, 0.4);
+}
+
+.seat-btn.accessible {
+  border-color: #00f3ff;
+  color: #00f3ff;
+}
+
+.seat-btn.vip {
+  border-color: var(--terminal-amber);
+  color: var(--terminal-amber);
+}
 
 .seat-btn.seleccionada {
   background: var(--terminal-green) !important;
@@ -331,6 +416,7 @@
     align-items: stretch;
     gap: 0.75rem;
   }
+
   .summary-checkout {
     justify-content: space-between;
   }

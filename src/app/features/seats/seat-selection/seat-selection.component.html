@@ -1,7 +1,7 @@
 <div class="cine-container">
   <!-- Botón Regreso Terminal -->
   <div class="nav-bar-top">
-    <a [routerLink]="['/movies', movie()?.id || '']" class="btn-back">
+    <a [routerLink]="['/movies', getMovieSlug()]" class="btn-back">
       &lt; REGRESAR A DETALLE DE PELÍCULA
     </a>
   </div>
@@ -60,30 +60,89 @@
       <span class="screen-label">[ PANTALLA PROYECCIÓN LÁSER 4D ]</span>
     </div>
 
-    <!-- Grilla de Butacas (20 Filas A a T) -->
+    <!-- Grilla de Butacas Anfiteatro (Estilo Estadio con 3 Bloques, Pasillos y Curvatura Trapezoidal) -->
     <section class="seat-map-grid">
       <div *ngFor="let rowName of getUniqueRows()" class="seat-row-container">
         <!-- Indicador de Fila Izquierda -->
         <span class="row-label">{{ rowName }}</span>
 
-        <!-- Bloque 1 (Izquierda 4 asientos) -->
+        <!-- Bloque 1: Ala Izquierda (Asientos 1 a 5) -->
         <div class="seat-block block-left">
-          <button 
-            *ngFor="let seat of getSeatsByRow(rowName)"
-            [ngClass]="[
-              'seat-btn',
-              seat.category,
-              seat.status,
-              isSeatSelected(seat.id) ? 'seleccionada' : ''
-            ]"
-            [disabled]="seat.status === 'ocupada'"
-            (click)="toggleSeat(seat.id)"
-            [title]="'Fila ' + seat.row + ' - Asiento ' + seat.number + ' (' + seat.category + ')'"
-          >
-            <i *ngIf="seat.category === 'accessible'" class="fas fa-wheelchair"></i>
-            <i *ngIf="seat.category === 'vip'" class="fas fa-crown"></i>
-            <span *ngIf="seat.category === 'standard'">{{ seat.number }}</span>
-          </button>
+          <ng-container *ngFor="let seat of getLeftBlockSeats(rowName)">
+            <button 
+              *ngIf="isSeatVisibleInTrapezoid(seat.row, seat.number)"
+              [ngClass]="[
+                'seat-btn',
+                seat.category,
+                seat.status,
+                isSeatSelected(seat.id) ? 'seleccionada' : ''
+              ]"
+              [disabled]="seat.status === 'ocupada'"
+              (click)="toggleSeat(seat.id)"
+              [title]="'Fila ' + seat.row + ' - Asiento ' + seat.number + ' (' + seat.category + ')'"
+            >
+              <i *ngIf="seat.category === 'accessible'" class="fas fa-wheelchair"></i>
+              <i *ngIf="seat.category === 'vip'" class="fas fa-crown"></i>
+              <span *ngIf="seat.category === 'standard'">{{ seat.number }}</span>
+            </button>
+            <div *ngIf="!isSeatVisibleInTrapezoid(seat.row, seat.number)" class="seat-spacer"></div>
+          </ng-container>
+        </div>
+
+        <!-- Pasillo Izquierdo -->
+        <div class="aisle-gap" title="Pasillo de Acceso Sector Izquierdo">
+          <span class="aisle-line"></span>
+        </div>
+
+        <!-- Bloque 2: Sector Central (Asientos 6 a 23) -->
+        <div class="seat-block block-center">
+          <ng-container *ngFor="let seat of getCenterBlockSeats(rowName)">
+            <button 
+              *ngIf="isSeatVisibleInTrapezoid(seat.row, seat.number)"
+              [ngClass]="[
+                'seat-btn',
+                seat.category,
+                seat.status,
+                isSeatSelected(seat.id) ? 'seleccionada' : ''
+              ]"
+              [disabled]="seat.status === 'ocupada'"
+              (click)="toggleSeat(seat.id)"
+              [title]="'Fila ' + seat.row + ' - Asiento ' + seat.number + ' (' + seat.category + ')'"
+            >
+              <i *ngIf="seat.category === 'accessible'" class="fas fa-wheelchair"></i>
+              <i *ngIf="seat.category === 'vip'" class="fas fa-crown"></i>
+              <span *ngIf="seat.category === 'standard'">{{ seat.number }}</span>
+            </button>
+            <div *ngIf="!isSeatVisibleInTrapezoid(seat.row, seat.number)" class="seat-spacer"></div>
+          </ng-container>
+        </div>
+
+        <!-- Pasillo Derecho -->
+        <div class="aisle-gap" title="Pasillo de Acceso Sector Derecho">
+          <span class="aisle-line"></span>
+        </div>
+
+        <!-- Bloque 3: Ala Derecha (Asientos 24 a 28) -->
+        <div class="seat-block block-right">
+          <ng-container *ngFor="let seat of getRightBlockSeats(rowName)">
+            <button 
+              *ngIf="isSeatVisibleInTrapezoid(seat.row, seat.number)"
+              [ngClass]="[
+                'seat-btn',
+                seat.category,
+                seat.status,
+                isSeatSelected(seat.id) ? 'seleccionada' : ''
+              ]"
+              [disabled]="seat.status === 'ocupada'"
+              (click)="toggleSeat(seat.id)"
+              [title]="'Fila ' + seat.row + ' - Asiento ' + seat.number + ' (' + seat.category + ')'"
+            >
+              <i *ngIf="seat.category === 'accessible'" class="fas fa-wheelchair"></i>
+              <i *ngIf="seat.category === 'vip'" class="fas fa-crown"></i>
+              <span *ngIf="seat.category === 'standard'">{{ seat.number }}</span>
+            </button>
+            <div *ngIf="!isSeatVisibleInTrapezoid(seat.row, seat.number)" class="seat-spacer"></div>
+          </ng-container>
         </div>
 
         <!-- Indicador de Fila Derecha -->

@@ -26,12 +26,12 @@ export class MovieDetailComponent implements OnInit {
   readonly fallbackImage = 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=600&auto=format&fit=crop';
 
   async ngOnInit(): Promise<void> {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      const movieData = await this.moviesService.getMovieById(id);
+    const idOrSlug = this.route.snapshot.paramMap.get('id');
+    if (idOrSlug) {
+      const movieData = await this.moviesService.getMovieByIdOrSlug(idOrSlug);
       this.movie.set(movieData);
       if (movieData) {
-        const list = await this.showtimesService.getShowtimesForMovie(id);
+        const list = await this.showtimesService.getShowtimesForMovie(movieData.id);
         this.showtimes.set(list);
         if (list.length > 0) {
           this.selectedShowtime.set(list[0]);

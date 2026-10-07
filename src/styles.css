@@ -69,13 +69,56 @@ body.modal-open {
   box-shadow: 0 0 8px rgba(0, 255, 102, 0.4);
 }
 
-/* Neutralización de bloque contenedor Ionic/Angular Router para fijar modales al viewport real */
-router-outlet, ion-router-outlet, app-admin-dashboard, .ion-page, .cine-container {
-  contain: none !important;
-  transform: none !important;
-  perspective: none !important;
-  filter: none !important;
-  will-change: auto !important;
+/* Layout Principal App (Estilo Nitehawk Cinema: Sidebar sticky que se mantiene visible al scrollear) */
+.app-layout {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.app-sidebar {
+  width: 250px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  align-self: flex-start;
+  overflow-y: auto;
+  z-index: 100;
+}
+
+.app-main-content {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 991px) {
+  .app-layout {
+    flex-direction: column;
+  }
+  .app-sidebar {
+    width: 100%;
+    position: static;
+    height: auto;
+    overflow-y: visible;
+  }
+}
+
+/* ==============================================================================
+   FIX GLOBAL: PANELES INFERIORES DE RESUMEN Y CHECKOUT (FOOTER DE FLUJO NORMAL AL FINAL DEL CONTENIDO)
+   ============================================================================== */
+.order-summary-panel {
+  position: relative !important;
+  width: 100% !important;
+  margin-top: 2.5rem !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: auto !important;
+  z-index: 10 !important;
+  border-radius: 4px !important;
 }
 
 /* ==============================================================================
