@@ -67,9 +67,10 @@ export class MyMoviesComponent implements OnInit {
 
       const isActive = t.status !== 'cancelled' && !t.isEntryValidated && t.status !== 'used';
       const isNotExpired = !t.startTime || (new Date(t.startTime).getTime() > Date.now() - 2.5 * 60 * 60 * 1000);
+      const isNotVoucherReward = !t.id?.toUpperCase().startsWith('VOUCHER-REWARD-') && !t.movieTitle?.toUpperCase().includes('RECOMPENSA CANJEADA');
       const isMovie = t.movieTitle && !t.movieTitle.toUpperCase().includes('CANDY BAR') && !t.movieTitle.toUpperCase().includes('CONFITERÍA');
 
-      return Boolean(isUserMatch && isActive && isNotExpired && isMovie);
+      return Boolean(isUserMatch && isActive && isNotExpired && isMovie && isNotVoucherReward);
     });
   }
 

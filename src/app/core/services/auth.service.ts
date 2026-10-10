@@ -144,6 +144,7 @@ export class AuthService {
       };
 
       this.setCurrentUser(profile);
+      this.loadUserRedemptions(profile.id);
       return profile;
     } catch (err) {
       console.error('Excepción al cargar perfil:', err);
@@ -345,6 +346,32 @@ export class AuthService {
     if (error) throw error;
   }
 
+  // carga canjes persistidos para el usuario
+  loadUserRedemptions(userId: string): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const raw = localStorage.getItem(`cinevip_redemptions_${userId}`);
+        if (raw) {
+          const list: PointsRedemption[] = JSON.parse(raw);
+          this.redemptions.set(list);
+        }
+      } catch (e) {
+        console.warn('Error al cargar canjes de localStorage:', e);
+      }
+    }
+  }
+
+  // guarda canjes persistidos para el usuario
+  private saveUserRedemptions(userId: string, list: PointsRedemption[]): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.setItem(`cinevip_redemptions_${userId}`, JSON.stringify(list));
+      } catch (e) {
+        console.warn('Error al guardar canjes en localStorage:', e);
+      }
+    }
+  }
+
   // canje de puntos por recompensas (RF-34, RF-36, HU-06)
   async redeemPoints(rewardName: string, pointsCost: number): Promise<{ success: boolean; message: string }> {
     const user = this.currentUser();
@@ -356,7 +383,7 @@ export class AuthService {
     if (currentPoints < pointsCost) {
       return { 
         success: false, 
-        message: `PUNTOS INSUFFICIENTES. REQUERÍS ${pointsCost} PTS Y TENÉS ${currentPoints} PTS.` 
+        message: `PUNTOS INSUFICIENTES. REQUERÍS ${pointsCost} PTS Y TENÉS ${currentPoints} PTS.` 
       };
     }
 
@@ -366,47 +393,17 @@ export class AuthService {
     if (ok) {
       const voucherId = 'VOUCHER-REWARD-' + Date.now();
       const redemption: PointsRedemption = {
-        id: 'redemption-' + Date.now(),
+        id: voucherId,
         userId: user.id,
         rewardName,
         pointsSpent: pointsCost,
-        redeemedAt: new Date().toLocaleTimeString('es-AR') + ' ' + new Date().toLocaleDateString('es-AR')
+        redeemedAt: new Date().toLocaleTimeString('es-AR') + ' ' + new Date().toLocaleDateString('es-AR'),
+        status: 'active'
       };
 
-      this.redemptions.update(list => [redemption, ...list]);
-
-      // genero el ticket/voucher funcional con QR para que el usuario pueda retirarlo
-      try {
-        const { TicketsService } = await import('./tickets.service');
-        const ticketsService = this.injector.get(TicketsService, null);
-        if (ticketsService) {
-          const isTicketType = rewardName.toLowerCase().includes('entrada');
-          await ticketsService.registerTicket({
-            id: voucherId,
-            customerName: `${user.firstName || 'Cliente'} ${user.lastName || 'VIP'} (${user.email})`,
-            movieTitle: `RECOMPENSA CANJEADA: ${rewardName.toUpperCase()}`,
-            roomName: isTicketType ? 'Sala 2 - VIP Experience' : 'Candy Bar Counter VIP',
-            startTime: new Date().toISOString(),
-            seats: isTicketType ? ['CANJE-VIP'] : [],
-            candyItems: isTicketType ? [] : [
-              {
-                name: rewardName,
-                quantity: 1,
-                price: 0
-              }
-            ],
-            subtotal: 0,
-            discount: 0,
-            total: 0,
-            createdAt: new Date().toISOString(),
-            isEntryValidated: false,
-            isCandyValidated: false,
-            status: 'active'
-          });
-        }
-      } catch (err) {
-        console.warn('Advertencia al generar voucher en TicketsService:', err);
-      }
+      const updatedList = [redemption, ...this.redemptions()];
+      this.redemptions.set(updatedList);
+      this.saveUserRedemptions(user.id, updatedList);
 
       // registro la accion en auditoria para la administración
       try {
@@ -415,7 +412,7 @@ export class AuthService {
         if (adminService) {
           await adminService.logAuditAction(
             'REWARD_REDEEM',
-            `Canje de ${pointsCost} PTS por "${rewardName}" realizado por cliente ${user.email} (Voucher QR: ${voucherId})`
+            `Canje de ${pointsCost} PTS por "${rewardName}" realizado por cliente ${user.email} (Voucher ID: ${voucherId})`
           );
         }
       } catch (err) {
@@ -424,11 +421,75 @@ export class AuthService {
 
       return { 
         success: true, 
-        message: `¡CANJE EXITOSO! SE GENERÓ TU VOUCHER CON CÓDIGO QR [${voucherId}] Y REGISTRO DE AUDITORÍA.` 
+        message: `¡CANJE EXITOSO! SE GENERÓ TU VOUCHER Y QUEDÓ HABILITADO EN TU PERFIL.` 
       };
     }
 
     return { success: false, message: 'ERROR AL PROCESAR EL CANJE EN SUPABASE.' };
+  }
+
+  // cancelacion y reembolso de un canje de puntos
+  async refundRedemption(redemptionId: string): Promise<{ success: boolean; message: string }> {
+    const user = this.currentUser();
+    if (!user) {
+      return { success: false, message: 'DEBES INICIAR SESIÓN PARA REEMBOLSAR UN CANJE.' };
+    }
+
+    const list = this.redemptions();
+    const itemIndex = list.findIndex(r => r.id === redemptionId);
+    if (itemIndex === -1) {
+      return { success: false, message: 'VOUCHER NO ENCONTRADO EN TU HISTORIAL.' };
+    }
+
+    const redemption = list[itemIndex];
+    if (redemption.status === 'refunded') {
+      return { success: false, message: 'ESTE CANJE YA HA SIDO REEMBOLSADO ANTERIORMENTE.' };
+    }
+
+    if (redemption.status === 'used') {
+      return { success: false, message: 'NO SE PUEDE REEMBOLSAR UN VOUCHER QUE YA FUE APLICADO Y USADO EN UNA COMPRA.' };
+    }
+
+    const refundedPoints = (user.points || 0) + redemption.pointsSpent;
+    const ok = await this.updateWalletAndPoints(user.id, user.walletBalance, refundedPoints);
+
+    if (ok) {
+      const updatedList = list.map(r => r.id === redemptionId ? { ...r, status: 'refunded' as const } : r);
+      this.redemptions.set(updatedList);
+      this.saveUserRedemptions(user.id, updatedList);
+
+      try {
+        const { AdminService } = await import('./admin.service');
+        const adminService = this.injector.get(AdminService, null);
+        if (adminService) {
+          await adminService.logAuditAction(
+            'REWARD_REFUND',
+            `Reembolso de ${redemption.pointsSpent} PTS por "${redemption.rewardName}" devueltos a cliente ${user.email}`
+          );
+        }
+      } catch (err) {
+        console.warn('Advertencia en auditoria refund:', err);
+      }
+
+      return {
+        success: true,
+        message: `¡REEMBOLSO EXITOSO! SE DEVOLVIERON ${redemption.pointsSpent} PUNTOS A TU CUENTA.`
+      };
+    }
+
+    return { success: false, message: 'ERROR AL PROCESAR EL REEMBOLSO.' };
+  }
+
+  // marca un voucher como usado al confirmar el pago en checkout
+  markRedemptionAsUsed(redemptionId: string): void {
+    const user = this.currentUser();
+    if (!user) return;
+
+    const updatedList = this.redemptions().map(r => 
+      r.id === redemptionId || redemptionId.includes(r.id) ? { ...r, status: 'used' as const } : r
+    );
+    this.redemptions.set(updatedList);
+    this.saveUserRedemptions(user.id, updatedList);
   }
 
   // cierro sesion

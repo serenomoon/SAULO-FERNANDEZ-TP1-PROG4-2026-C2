@@ -84,11 +84,22 @@
 
         <!-- vouchers de entradas canjeadas activables del usuario -->
         <div *ngIf="activeEntryVouchers.length > 0 && !appliedCoupon()" class="active-vouchers-box mt-3">
-          <span class="lbl-voucher"><i class="fas fa-crown text-amber-400 me-1"></i> TENÉS VOUCHERS DE ENTRADA CANJEADOS DISPONIBLES:</span>
+          <span class="lbl-voucher"><i class="fas fa-ticket-alt text-amber-400 me-1"></i> TENÉS VOUCHERS DE ENTRADA DISPONIBLES:</span>
           <div *ngFor="let v of activeEntryVouchers" class="voucher-chip-item mt-2">
             <span class="v-name">{{ v.name | uppercase }}</span>
             <button type="button" class="btn-apply-v" (click)="applyVoucherCode(v.id)">
-              [ APLICAR ESTE VOUCHER (100% OFF) ]
+              [ APLICAR ESTE VOUCHER DE ENTRADA (100% OFF) ]
+            </button>
+          </div>
+        </div>
+
+        <!-- vouchers de candy bar canjeadas activables del usuario -->
+        <div *ngIf="activeCandyVouchers.length > 0 && !appliedCoupon()" class="active-vouchers-box mt-3">
+          <span class="lbl-voucher"><i class="fas fa-store text-cyan me-1"></i> TENÉS VOUCHERS DE CANDY BAR DISPONIBLES:</span>
+          <div *ngFor="let v of activeCandyVouchers" class="voucher-chip-item mt-2">
+            <span class="v-name">{{ v.name | uppercase }}</span>
+            <button type="button" class="btn-apply-v" (click)="applyVoucherCode(v.id)">
+              [ APLICAR ESTE VOUCHER DE CANDY (100% OFF) ]
             </button>
           </div>
         </div>
@@ -194,11 +205,21 @@
 
         <!-- vouchers de puntos canjeados activables -->
         <div *ngIf="activeEntryVouchers.length > 0 && !appliedCoupon()" class="active-vouchers-box mb-3">
-          <span class="lbl-voucher"><i class="fas fa-crown text-amber-400 me-1"></i> TENÉS VOUCHERS DE ENTRADA CANJEADOS:</span>
+          <span class="lbl-voucher"><i class="fas fa-ticket-alt text-amber-400 me-1"></i> VOUCHERS DE ENTRADA:</span>
           <div *ngFor="let v of activeEntryVouchers" class="voucher-chip-item mt-1">
             <span class="v-name">{{ v.name | uppercase }}</span>
             <button type="button" class="btn-apply-v" (click)="applyVoucherCode(v.id)">
-              [ APLICAR VOUCHER (100% OFF) ]
+              [ APLICAR (100% OFF) ]
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="activeCandyVouchers.length > 0 && !appliedCoupon()" class="active-vouchers-box mb-3">
+          <span class="lbl-voucher"><i class="fas fa-store text-cyan me-1"></i> VOUCHERS DE CANDY:</span>
+          <div *ngFor="let v of activeCandyVouchers" class="voucher-chip-item mt-1">
+            <span class="v-name">{{ v.name | uppercase }}</span>
+            <button type="button" class="btn-apply-v" (click)="applyVoucherCode(v.id)">
+              [ APLICAR CANDY (100% OFF) ]
             </button>
           </div>
         </div>

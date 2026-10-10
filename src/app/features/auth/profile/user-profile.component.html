@@ -203,10 +203,20 @@
             <div class="red-title">
               <i class="fas fa-gift text-amber me-2"></i>
               <strong>{{ item.rewardName | uppercase }}</strong>
+              <span *ngIf="item.status === 'refunded'" class="status-tag cancelled ms-2">[ REEMBOLSADO ]</span>
+              <span *ngIf="item.status === 'used'" class="status-tag used ms-2">[ USADO EN COMPRA ]</span>
+              <span *ngIf="item.status === 'active' || !item.status" class="status-tag active-tag ms-2">[ VOUCHER ACTIVO ]</span>
             </div>
             <div class="red-meta">
               <span class="pts-tag">-{{ item.pointsSpent }} PTS</span>
               <span class="date-tag">{{ item.redeemedAt }}</span>
+              <button 
+                *ngIf="item.status === 'active' || !item.status"
+                class="btn-cancel-ticket ms-2"
+                (click)="refundRedemptionAction(item.id)"
+              >
+                <i class="fas fa-undo me-1"></i> CANCELAR Y REEMBOLSAR PUNTOS (+{{ item.pointsSpent }} PTS)
+              </button>
             </div>
           </div>
         </div>

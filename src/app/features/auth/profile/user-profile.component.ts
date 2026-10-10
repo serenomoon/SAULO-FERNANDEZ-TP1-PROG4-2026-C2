@@ -41,6 +41,7 @@ export class UserProfileComponent {
     const firstName = u.firstName?.trim().toLowerCase();
     const lastName = u.lastName?.trim().toLowerCase();
     return this.ticketsService.tickets().filter(t => {
+      if (t.id && t.id.toUpperCase().startsWith('VOUCHER-REWARD-')) return false;
       const c = (t.customerName || '').toLowerCase();
       return Boolean((email && c.includes(email)) ||
                      (firstName && firstName.length > 1 && c.includes(firstName)) ||
@@ -123,6 +124,12 @@ export class UserProfileComponent {
     const res = await this.authService.redeemPoints(rewardName, pointsCost);
     this.notificationMsg.set(res.message);
     setTimeout(() => this.notificationMsg.set(null), 4500);
+  }
+
+  async refundRedemptionAction(redemptionId: string): Promise<void> {
+    const res = await this.authService.refundRedemption(redemptionId);
+    this.notificationMsg.set(res.message);
+    setTimeout(() => this.notificationMsg.set(null), 4000);
   }
 
   async cancelTicketAction(ticket: OrderTicket): Promise<void> {
