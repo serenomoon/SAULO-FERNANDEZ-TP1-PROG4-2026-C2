@@ -608,6 +608,7 @@ export class AuthService {
     this.redemptions.set(updatedList);
     this.saveUserRedemptionsLocal(user.id, updatedList);
   }
+  }
 
   // cierro sesion
   async signOut(): Promise<void> {

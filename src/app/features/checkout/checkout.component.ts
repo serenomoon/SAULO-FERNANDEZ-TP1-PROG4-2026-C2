@@ -169,6 +169,7 @@ export class CheckoutComponent implements OnInit {
     }
   }
 
+  readonly appliedVoucherId: WritableSignal<string | null> = signal<string | null>(null);
   readonly appliedVouchersMap = signal<Map<string, { id: string; name: string; discount: number; type: 'entry' | 'candy' }>>(new Map());
 
   get allActiveUserRedemptions(): { id: string; name: string; type: 'entry' | 'candy' }[] {
@@ -327,8 +328,138 @@ export class CheckoutComponent implements OnInit {
       this.toggleVoucher(target);
       return;
     }
+=======
+    const inMemory = this.authService.redemptions()
+      .filter(r => {
+        const name = r.rewardName.toLowerCase();
+        const isEntry = name.includes('entrada') || name.includes('2d') || name.includes('3d') || name.includes('4d') || name.includes('ticket');
+        const isCandy = name.includes('gaseosa') || name.includes('pochoclos') || name.includes('nacho') || name.includes('combo') || name.includes('dip') || name.includes('fideos');
+        const isActive = !r.status || r.status === 'active';
+        return isEntry && !isCandy && isActive;
+      })
+      .map(r => ({ id: r.id, name: r.rewardName }));
+
+    const fromTickets = this.ticketsService.tickets()
+      .filter(t => {
+        const isOwner = userEmail ? (t.customerName && t.customerName.toLowerCase().includes(userEmail)) : true;
+        const title = (t.movieTitle || '').toLowerCase();
+        const isVoucher = (t.id && t.id.toUpperCase().startsWith('VOUCHER')) || title.includes('recompensa') || title.includes('entrada');
+        const isEntry = title.includes('entrada') || title.includes('2d') || title.includes('3d') || title.includes('4d') || title.includes('ticket');
+        const isCandy = title.includes('gaseosa') || title.includes('pochoclos') || title.includes('nacho') || title.includes('combo') || title.includes('dip') || title.includes('fideos');
+        const isUnused = t.status !== 'cancelled' && t.status !== 'used' && !t.isEntryValidated;
+        return isOwner && isVoucher && isEntry && !isCandy && isUnused;
+      })
+      .map(t => ({ id: t.id, name: t.movieTitle.replace(/^RECOMPENSA CANJEADA:\s*/i, '') }));
+
+    const combined = [...inMemory, ...fromTickets];
+    const uniqueMap = new Map<string, { id: string; name: string }>();
+    combined.forEach(item => uniqueMap.set(item.id, item));
+
+    return Array.from(uniqueMap.values());
+  }
+
+  get activeCandyVouchers(): { id: string; name: string }[] {
+    const user = this.authService.currentUser();
+    const userEmail = user?.email?.toLowerCase().trim();
+
+    const inMemory = this.authService.redemptions()
+      .filter(r => {
+        const name = r.rewardName.toLowerCase();
+        const isCandy = name.includes('gaseosa') || name.includes('pochoclos') || name.includes('nacho') || name.includes('combo') || name.includes('dip') || name.includes('fideos') || name.includes('candy');
+        const isActive = !r.status || r.status === 'active';
+        return isCandy && isActive;
+      })
+      .map(r => ({ id: r.id, name: r.rewardName }));
+
+    const fromTickets = this.ticketsService.tickets()
+      .filter(t => {
+        const isOwner = userEmail ? (t.customerName && t.customerName.toLowerCase().includes(userEmail)) : true;
+        const title = (t.movieTitle || '').toLowerCase();
+        const isCandy = title.includes('gaseosa') || title.includes('pochoclos') || title.includes('nacho') || title.includes('combo') || title.includes('dip') || title.includes('fideos') || title.includes('candy');
+        const isUnused = t.status !== 'cancelled' && t.status !== 'used' && !t.isCandyValidated;
+        return isOwner && isCandy && isUnused;
+      })
+      .map(t => ({ id: t.id, name: t.movieTitle.replace(/^RECOMPENSA CANJEADA:\s*/i, '') }));
+
+    const combined = [...inMemory, ...fromTickets];
+    const uniqueMap = new Map<string, { id: string; name: string }>();
+    combined.forEach(item => uniqueMap.set(item.id, item));
+
+    return Array.from(uniqueMap.values());
+  }
+
+  applyVoucherCode(voucherId: string): void {
+    const allVouchers = [...this.activeEntryVouchers, ...this.activeCandyVouchers];
+    const target = allVouchers.find(v => v.id === voucherId || v.id.toUpperCase() === voucherId.toUpperCase());
+
+    if (target) {
+      this.appliedVoucherId.set(target.id);
+      this.couponCode.set(target.id);
+      this.applySpecificVoucher(target.id, target.name);
+      return;
+    }
+
+>>>>>>> 9676d71a483f8bb47ce66d53d878de593111b8ef
     this.couponCode.set(voucherId);
     this.applyCoupon();
+  }
+
+  private applySpecificVoucher(voucherId: string, voucherName: string): void {
+    const nameUpper = voucherName.toUpperCase();
+    const isCandy = nameUpper.includes('GASEOSA') || nameUpper.includes('POCHOCLOS') || nameUpper.includes('NACHO') || nameUpper.includes('COMBO') || nameUpper.includes('DIP') || nameUpper.includes('FIDEOS');
+
+    if (isCandy) {
+      const selectedCandy = this.candyService.selectedItems();
+      if (selectedCandy.length === 0) {
+        this.errorMessage.set(`AGREGÁ EL PRODUCTO "${voucherName}" O CUALQUIER ITEM DE CANDY BAR AL CARRITO PARA APLICAR TU DESCUENTO.`);
+        return;
+      }
+
+      const matchingItem = selectedCandy.find(item => 
+        item.product.name.toUpperCase().includes(nameUpper) || nameUpper.includes(item.product.name.toUpperCase())
+      );
+
+      const discountItemPrice = matchingItem ? matchingItem.product.price : Math.max(...selectedCandy.map(i => i.product.price));
+
+      this.appliedCoupon.set(`VOUCHER CANDY: ${voucherName} (100% OFF)`);
+      this.discountRate.set(0);
+      this.fixedDiscountAmount.set(discountItemPrice);
+      this.errorMessage.set(null);
+      return;
+    }
+
+    const is4dVoucher = nameUpper.includes('4D');
+    const currentFormat = (this.showtime()?.format || '2D').toUpperCase();
+
+    if (is4dVoucher && !currentFormat.includes('4D')) {
+      this.errorMessage.set('ESTE VOUCHER DE PUNTOS ES VÁLIDO ÚNICAMENTE PARA FUNCIONES EN FORMATO 4D.');
+      return;
+    }
+
+    const seats = this.seatsService.selectedSeats();
+    const seatPrices = seats.map(s => this.getSeatPrice(s));
+
+    let discountAmount = 0;
+    if (is4dVoucher) {
+      discountAmount = seatPrices.length > 0 
+        ? Math.max(...seatPrices) 
+        : (this.showtime()?.baseTicketPrice ? Math.round(this.showtime()!.baseTicketPrice * 1.3) : 9360);
+    } else {
+      const standardSeatPrices = seats.filter(s => s.category !== 'vip').map(s => this.getSeatPrice(s));
+      if (standardSeatPrices.length > 0) {
+        discountAmount = standardSeatPrices[0];
+      } else if (seatPrices.length > 0) {
+        discountAmount = this.seatsService.basePrice() || 6000;
+      } else {
+        discountAmount = this.showtime()?.baseTicketPrice || 6000;
+      }
+    }
+
+    const label = is4dVoucher ? `VOUCHER: ${voucherName} (1 ENTRADA VIP 4D 100% OFF)` : `VOUCHER: ${voucherName} (1 ENTRADA GENERAL 2D/3D 100% OFF)`;
+    this.appliedCoupon.set(label);
+    this.discountRate.set(0);
+    this.fixedDiscountAmount.set(discountAmount);
+    this.errorMessage.set(null);
   }
 
   applyCoupon(): void {
@@ -337,6 +468,7 @@ export class CheckoutComponent implements OnInit {
 
     if (code === 'BIENVENIDO20') {
       this.appliedCoupon.set(code);
+      this.appliedVoucherId.set(null);
       this.discountRate.set(0.20);
       this.fixedDiscountAmount.set(0);
       this.errorMessage.set(null);
@@ -349,6 +481,7 @@ export class CheckoutComponent implements OnInit {
   removeCoupon(): void {
     this.appliedVouchersMap.set(new Map());
     this.appliedCoupon.set(null);
+    this.appliedVoucherId.set(null);
     this.discountRate.set(0);
     this.fixedDiscountAmount.set(0);
     this.couponCode.set('');
@@ -530,8 +663,17 @@ export class CheckoutComponent implements OnInit {
             console.warn('Advertencia al validar voucher en Supabase tickets:', e);
           }
         }
-        await this.ticketsService.fetchTicketsFromSupabase();
       }
+      const singleVId = this.appliedVoucherId() || this.couponCode().trim();
+      if (singleVId && !appliedMap.has(singleVId)) {
+        this.authService.markRedemptionAsUsed(singleVId);
+        try {
+          await this.ticketsService.validateEntry(singleVId, 'CANJEADO_EN_CHECKOUT');
+        } catch (e) {
+          console.warn('Advertencia al validar voucher en Supabase tickets:', e);
+        }
+      }
+      await this.ticketsService.fetchTicketsFromSupabase();
 
       // limpia la seleccion
       this.seatsService.clearSelection();
