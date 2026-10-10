@@ -850,3 +850,294 @@
   background: #334155;
   color: #ffffff;
 }
+
+/* ==========================================================================
+   RF-06: TOP 3 PELÍCULAS MÁS VENDIDAS SECTION
+   ========================================================================== */
+.top3-movies-section {
+  width: 100%;
+  margin-bottom: 2rem;
+  background: #080a0c;
+  border: 1px solid rgba(0, 168, 255, 0.35);
+  border-left: 4px solid #ffaa00;
+  border-radius: 4px;
+  padding: 1.25rem 1rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  box-sizing: border-box;
+}
+
+.top3-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px dashed rgba(0, 168, 255, 0.2);
+  padding-bottom: 0.75rem;
+}
+
+.top3-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.rf-badge {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #ffaa00;
+  background: rgba(255, 170, 0, 0.15);
+  border: 1px solid #ffaa00;
+  padding: 0.2rem 0.5rem;
+  border-radius: 3px;
+  letter-spacing: 0.08em;
+}
+
+.top3-title {
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 900;
+  font-size: 1.35rem;
+  color: #ffffff;
+  margin: 0;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 10px rgba(255, 170, 0, 0.3);
+}
+
+.top3-subtitle {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.75rem;
+  color: #00ff66;
+  letter-spacing: 0.05em;
+}
+
+.top3-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.top3-card {
+  display: flex;
+  flex-direction: column;
+  background: #0b0f14;
+  border: 1px solid #1e293b;
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+}
+
+.top3-card.rank-gold {
+  border-color: rgba(255, 170, 0, 0.6);
+  box-shadow: 0 0 15px rgba(255, 170, 0, 0.2);
+}
+
+.top3-card.rank-silver {
+  border-color: rgba(0, 168, 255, 0.6);
+  box-shadow: 0 0 15px rgba(0, 168, 255, 0.2);
+}
+
+.top3-card.rank-bronze {
+  border-color: rgba(0, 255, 102, 0.6);
+  box-shadow: 0 0 15px rgba(0, 255, 102, 0.2);
+}
+
+.top3-card:hover {
+  transform: translateY(-4px);
+}
+
+.top3-card.rank-gold:hover {
+  border-color: #ffaa00;
+  box-shadow: 0 0 25px rgba(255, 170, 0, 0.45);
+}
+
+.top3-card.rank-silver:hover {
+  border-color: #00a8ff;
+  box-shadow: 0 0 25px rgba(0, 168, 255, 0.45);
+}
+
+.top3-card.rank-bronze:hover {
+  border-color: #00ff66;
+  box-shadow: 0 0 25px rgba(0, 255, 102, 0.45);
+}
+
+.top3-rank-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.75rem;
+  background: #04070a;
+  border-bottom: 1px solid #1e293b;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 900;
+}
+
+.rank-gold .top3-rank-badge {
+  background: rgba(255, 170, 0, 0.12);
+  color: #ffaa00;
+}
+
+.rank-silver .top3-rank-badge {
+  background: rgba(0, 168, 255, 0.12);
+  color: #00a8ff;
+}
+
+.rank-bronze .top3-rank-badge {
+  background: rgba(0, 255, 102, 0.12);
+  color: #00ff66;
+}
+
+.rank-num {
+  font-size: 1.1rem;
+  letter-spacing: 0.05em;
+}
+
+.rank-title {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+}
+
+.top3-poster-box {
+  position: relative;
+  width: 100%;
+  height: 180px;
+  background: #000;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.top3-poster-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  transition: transform 0.3s ease;
+}
+
+.top3-card:hover .top3-poster-box img {
+  transform: scale(1.05);
+}
+
+.top3-poster-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, transparent 40%, rgba(11, 15, 20, 0.95) 100%);
+  pointer-events: none;
+}
+
+.top3-sales-badge {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(8, 10, 12, 0.9);
+  border: 1px solid #00ff66;
+  color: #00ff66;
+  padding: 0.25rem 0.5rem;
+  border-radius: 3px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: bold;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+.top3-info {
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.top3-movie-title {
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: #ffffff;
+  margin: 0;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.2s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top3-movie-title:hover {
+  color: #00ff66;
+}
+
+.top3-meta-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.tag {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.68rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 2px;
+  background: #080a0c;
+  border: 1px solid #1e293b;
+  color: #94a3b8;
+}
+
+.tag-rating {
+  color: #ffaa00;
+  border-color: rgba(255, 170, 0, 0.3);
+  font-weight: bold;
+}
+
+.tag-age {
+  color: #00a8ff;
+  border-color: rgba(0, 168, 255, 0.3);
+}
+
+.tag-duration {
+  color: #94a3b8;
+}
+
+.top3-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0, 255, 102, 0.08);
+  border: 1px solid #00ff66;
+  color: #00ff66;
+  padding: 0.45rem 0.65rem;
+  border-radius: 3px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: bold;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  margin-top: 0.25rem;
+}
+
+.top3-action-btn:hover {
+  background: #00ff66;
+  color: #080a0c;
+  box-shadow: 0 0 15px rgba(0, 255, 102, 0.5);
+}
+
+@media (max-width: 900px) {
+  .top3-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .top3-poster-box {
+    height: 160px;
+  }
+}

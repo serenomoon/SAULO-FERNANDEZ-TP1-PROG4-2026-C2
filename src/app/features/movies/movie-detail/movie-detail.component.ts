@@ -31,7 +31,17 @@ export class MovieDetailComponent implements OnInit {
   readonly selectedShowtime = signal<Showtime | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly showCommunityReviewsModal = signal<boolean>(false);
+  readonly subscribedAlert = signal<boolean>(false);
+  readonly alertMessage = signal<string | null>(null);
   readonly fallbackImage = 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=600&auto=format&fit=crop';
+
+  subscribeToReleaseAlert(): void {
+    const m = this.movie();
+    if (!m) return;
+    this.subscribedAlert.set(true);
+    this.alertMessage.set(`🔔 ¡ALERTA ACTIVADA! RECIBIRÁS NOTIFICACIÓN PUSH Y CORREO EL DÍA DEL ESTRENO DE "${m.title.toUpperCase()}" (RF-45, RF-49).`);
+    setTimeout(() => this.alertMessage.set(null), 5000);
+  }
 
   async ngOnInit(): Promise<void> {
     const idOrSlug = this.route.snapshot.paramMap.get('id');

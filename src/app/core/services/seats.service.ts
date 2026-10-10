@@ -1,6 +1,7 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { Seat, SeatRow, SeatCategory, SeatStatus } from '../models/seat.model';
+import { validateContiguousSeats, ContiguousValidationResult } from '../validators/contiguous-seats.validator';
 
 @Injectable({
   providedIn: 'root'
@@ -12,6 +13,11 @@ export class SeatsService {
   readonly selectedSeatIds = signal<string[]>([]);
   readonly basePrice = signal<number>(4500);
   readonly showtimeId = signal<string>('');
+
+  // RF-21 / RN-05: Validador propio de contigüidad de butacas
+  validateContiguousSelection(): ContiguousValidationResult {
+    return validateContiguousSeats(this.selectedSeats());
+  }
 
   // butacas seleccionadas
   readonly selectedSeats = computed(() => 

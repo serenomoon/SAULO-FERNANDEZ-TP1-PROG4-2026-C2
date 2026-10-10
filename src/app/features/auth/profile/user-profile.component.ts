@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { TicketsService } from '../../../core/services/tickets.service';
+import { CandyService } from '../../../core/services/candy.service';
 import { OrderTicket } from '../../../core/models/ticket.model';
 
 @Component({
@@ -15,6 +16,7 @@ import { OrderTicket } from '../../../core/models/ticket.model';
 export class UserProfileComponent {
   readonly authService = inject(AuthService);
   readonly ticketsService = inject(TicketsService);
+  readonly candyService = inject(CandyService);
   private router = inject(Router);
 
   readonly isTopUpOpen: WritableSignal<boolean> = signal<boolean>(false);
@@ -94,6 +96,33 @@ export class UserProfileComponent {
       this.notificationMsg.set(`¡RECARGA EXITOSA! SE AÑADIERON $${amount} ARS A TU BILLETERA VIRTUAL EN SUPABASE DB.`);
       setTimeout(() => this.notificationMsg.set(null), 3500);
     }
+  }
+
+  get availableRewards() {
+    const candyRewards = this.candyService.products().map(p => ({
+      name: p.name,
+      pointsCost: p.pointsCost || 300,
+      icon: p.category === 'combos' ? 'fa-box-open' : (p.category === 'bebidas' ? 'fa-glass-cheers' : (p.category === 'pochoclos' ? 'fa-box' : 'fa-cookie-bite'))
+    }));
+
+    // agregamos recompensas de entradas VIP
+    const ticketRewards = [
+      { name: 'Entrada General 2D / 3D', pointsCost: 600, icon: 'fa-ticket-alt' },
+      { name: 'Entrada VIP Experience 4D', pointsCost: 950, icon: 'fa-crown' }
+    ];
+
+    return candyRewards.length > 0 ? [...candyRewards, ...ticketRewards] : [
+      { name: 'Combo VIP Pochoclos + Gaseosa 1L', pointsCost: 500, icon: 'fa-box-open' },
+      { name: 'Nacho Dip Supreme Combo', pointsCost: 450, icon: 'fa-utensils' },
+      { name: 'Entrada General 2D / 3D', pointsCost: 600, icon: 'fa-ticket-alt' },
+      { name: 'Entrada VIP Experience 4D', pointsCost: 950, icon: 'fa-crown' }
+    ];
+  }
+
+  async redeemRewardAction(rewardName: string, pointsCost: number): Promise<void> {
+    const res = await this.authService.redeemPoints(rewardName, pointsCost);
+    this.notificationMsg.set(res.message);
+    setTimeout(() => this.notificationMsg.set(null), 4500);
   }
 
   async cancelTicketAction(ticket: OrderTicket): Promise<void> {

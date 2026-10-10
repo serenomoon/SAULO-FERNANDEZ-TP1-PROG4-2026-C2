@@ -38,6 +38,14 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent)
   },
   {
+    path: 'auth/reset-password',
+    loadComponent: () => import('./features/auth/reset-password/reset-password.component').then(m => m.ResetPasswordComponent)
+  },
+  {
+    path: 'auth/callback',
+    loadComponent: () => import('./features/auth/callback/auth-callback.component').then(m => m.AuthCallbackComponent)
+  },
+  {
     path: 'profile',
     canActivate: [authGuard],
     loadComponent: () => import('./features/auth/profile/user-profile.component').then(m => m.UserProfileComponent)

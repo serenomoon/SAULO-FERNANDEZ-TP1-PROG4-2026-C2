@@ -148,6 +148,11 @@
 
     <!-- barra inferior checkout -->
     <footer class="order-summary-panel">
+      <!-- error de validacion de contiguidad (RF-21 / RN-05) -->
+      <div *ngIf="validationError()" class="contiguous-error-box mb-2">
+        <i class="fas fa-exclamation-triangle me-2"></i>{{ validationError() }}
+      </div>
+
       <!-- advertencia vip -->
       <div *ngIf="seatsService.hasVipSelection()" class="vip-warning-box">
         <i class="fas fa-crown text-amber-400 me-2"></i>ADVERTENCIA DE TARIFA (RN-16): Tu selección incluye butacas VIP (Filas R, S o T) con un recargo del +30% sobre la tarifa base por entrada.

@@ -15,6 +15,17 @@ const SEED_CANDY_PRODUCTS: CandyProduct[] = [
     isAvailable: true
   },
   {
+    id: 'nacho-supreme',
+    name: 'Nacho Dip Supreme Combo',
+    description: 'Nachos crocantes con dip de queso cheddar caliente, salsa picante y jalapeños.',
+    category: 'combos',
+    price: 3800,
+    imageUrl: 'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?w=600&auto=format&fit=crop',
+    isCombo: true,
+    pointsCost: 450,
+    isAvailable: true
+  },
+  {
     id: 'combo-duo-2',
     name: 'Combo Dúo Pochoclos + 2 Cervezas',
     description: 'Balde mediano de pochoclos + 2 latas heladas de cerveza premium.',
@@ -88,7 +99,7 @@ const SEED_CANDY_PRODUCTS: CandyProduct[] = [
 export class CandyService {
   private supabase = inject(SupabaseService);
 
-  readonly products = signal<CandyProduct[]>(SEED_CANDY_PRODUCTS);
+  readonly products = signal<CandyProduct[]>([]);
   readonly selectedItems = signal<SelectedCandyItem[]>([]);
   readonly selectedCategory = signal<string>('todos');
   readonly isLoading = signal<boolean>(false);
@@ -121,7 +132,8 @@ export class CandyService {
       this.isLoading.set(true);
       const { data, error } = await this.supabase.api
         .from('candy_products')
-        .select('*');
+        .select('*')
+        .order('price', { ascending: true });
 
       if (!error && data && data.length > 0) {
         const mapped: CandyProduct[] = data.map(item => ({
@@ -132,17 +144,53 @@ export class CandyService {
           price: parseFloat(item.price),
           imageUrl: item.image_url || 'https://images.unsplash.com/photo-1585647347384-2593bc35786b?w=600&auto=format&fit=crop',
           isCombo: item.is_combo,
-          pointsCost: item.points_cost,
+          pointsCost: item.points_cost || 300,
           isAvailable: true
         }));
         this.products.set(mapped);
       } else {
-        this.products.set(SEED_CANDY_PRODUCTS);
+        // si la tabla de Supabase está vacía la sembramos y leemos de Supabase
+        await this.seedSupabaseCandy();
       }
-    } catch {
-      this.products.set(SEED_CANDY_PRODUCTS);
+    } catch (err) {
+      console.error('Error al consultar candy_products en Supabase DB:', err);
     } finally {
       this.isLoading.set(false);
+    }
+  }
+
+  async seedSupabaseCandy(): Promise<void> {
+    const payload = SEED_CANDY_PRODUCTS.map(p => ({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      category: p.category,
+      price: p.price,
+      image_url: p.imageUrl,
+      is_combo: p.isCombo,
+      points_cost: p.pointsCost,
+      is_available: true
+    }));
+
+    try {
+      await this.supabase.api.from('candy_products').upsert(payload);
+      const { data } = await this.supabase.api.from('candy_products').select('*').order('price', { ascending: true });
+      if (data && data.length > 0) {
+        const mapped: CandyProduct[] = data.map(item => ({
+          id: item.id,
+          name: item.name,
+          description: item.description,
+          category: item.category as CandyCategory,
+          price: parseFloat(item.price),
+          imageUrl: item.image_url || 'https://images.unsplash.com/photo-1585647347384-2593bc35786b?w=600&auto=format&fit=crop',
+          isCombo: item.is_combo,
+          pointsCost: item.points_cost || 300,
+          isAvailable: true
+        }));
+        this.products.set(mapped);
+      }
+    } catch (e) {
+      console.warn('Advertencia al sembrar tabla candy_products en Supabase DB:', e);
     }
   }
 

@@ -49,7 +49,12 @@
       </div>
 
       <div class="form-group">
-        <label class="form-label">[CONTRASEÑA ENCRIPTADA]:</label>
+        <div class="label-row">
+          <label class="form-label">[CONTRASEÑA ENCRIPTADA]:</label>
+          <button type="button" class="btn-forgot-password" (click)="openResetModal()">
+            [¿OLVIDASTE TU CONTRASEÑA? RF-10]
+          </button>
+        </div>
         <div class="input-with-icon">
           <i class="fas fa-lock input-icon"></i>
           <input 
@@ -89,5 +94,51 @@
       <span>¿NO TIENES UNA CUENTA DE ACCESO?</span>
       <a routerLink="/auth/register" class="link-register">CREAR NUEVA CUENTA CLIENTE VIP &gt;</a>
     </footer>
+  </div>
+
+  <!-- modal de recuperacion de contraseña RF-10 -->
+  <div class="reset-modal-overlay" *ngIf="showResetModal()" (click)="closeResetModal()">
+    <div class="reset-modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <span class="corp-tag">[ RF-10 // SUPABASE AUTH ]</span>
+        <button class="btn-close-modal" (click)="closeResetModal()">&times;</button>
+      </div>
+
+      <h2 class="modal-title">> RECUPERACIÓN DE ACCESO</h2>
+      <p class="modal-desc">
+        INGRESÁ TU CORREO ELECTRÓNICO REGISTRADO Y TE ENVIAREMOS UN ENLACE DIRECTO DE SUPABASE AUTH PARA RESTABLECER TU CONTRASEÑA.
+      </p>
+
+      <div *ngIf="resetErrorMessage()" class="error-banner mb-3">
+        <i class="fas fa-exclamation-triangle me-2"></i> {{ resetErrorMessage() }}
+      </div>
+
+      <div *ngIf="resetSuccessMessage()" class="success-banner mb-3">
+        {{ resetSuccessMessage() }}
+      </div>
+
+      <div class="form-group mb-3" *ngIf="!resetSuccessMessage()">
+        <label class="form-label">[CORREO ELECTRÓNICO]:</label>
+        <div class="input-with-icon">
+          <i class="fas fa-envelope input-icon"></i>
+          <input 
+            type="email" 
+            class="terminal-input" 
+            [(ngModel)]="resetEmail" 
+            placeholder="RIPLEY@WEYLAND-YUTANI.COM" 
+          />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button *ngIf="!resetSuccessMessage()" class="btn-submit" [disabled]="isResetting()" (click)="sendPasswordReset()">
+          <span *ngIf="!isResetting()"><i class="fas fa-paper-plane me-2"></i>ENVIAR ENLACE DE RECUPERACIÓN &gt;</span>
+          <span *ngIf="isResetting()"><i class="fas fa-spinner fa-spin me-2"></i>ENVIANDO CORREO...</span>
+        </button>
+        <button class="btn-close-secondary" (click)="closeResetModal()">
+          [ CERRAR VENTANA ]
+        </button>
+      </div>
+    </div>
   </div>
 </div>

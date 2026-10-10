@@ -21,6 +21,15 @@ export class RegisterComponent {
   readonly password: WritableSignal<string> = signal<string>('');
   readonly confirmPassword: WritableSignal<string> = signal<string>('');
 
+  // RF-07: Datos adicionales requeridos por la especificación del TP1
+  readonly birthDate: WritableSignal<string> = signal<string>('1998-05-15');
+  readonly bloodType: WritableSignal<string> = signal<string>('O+');
+  readonly eyeColor: WritableSignal<string> = signal<string>('Castaño');
+  readonly vacationDaysPerYear: WritableSignal<number> = signal<number>(14);
+
+  readonly availableBloodTypes: string[] = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+  readonly availableEyeColors: string[] = ['Castaño', 'Azul', 'Verde', 'Gris', 'Negro'];
+
   readonly isSubmitting: WritableSignal<boolean> = signal<boolean>(false);
   readonly errorMessage: WritableSignal<string | null> = signal<string | null>(null);
   readonly successMessage: WritableSignal<string | null> = signal<string | null>(null);
@@ -29,8 +38,16 @@ export class RegisterComponent {
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
-    if (!this.firstName().trim() || !this.lastName().trim() || !this.email().trim() || !this.password()) {
-      this.errorMessage.set('POR FAVOR COMPLETA TODOS LOS CAMPOS OBLIGATORIOS.');
+    if (
+      !this.firstName().trim() || 
+      !this.lastName().trim() || 
+      !this.email().trim() || 
+      !this.password() ||
+      !this.birthDate().trim() ||
+      !this.bloodType().trim() ||
+      !this.eyeColor().trim()
+    ) {
+      this.errorMessage.set('POR FAVOR COMPLETA TODOS LOS CAMPOS OBLIGATORIOS (RF-07).');
       return;
     }
 
@@ -50,10 +67,14 @@ export class RegisterComponent {
         this.email().trim(),
         this.password(),
         this.firstName().trim(),
-        this.lastName().trim()
+        this.lastName().trim(),
+        this.birthDate().trim(),
+        this.bloodType().trim(),
+        this.eyeColor().trim(),
+        this.vacationDaysPerYear()
       );
 
-      this.successMessage.set('REGISTRO EXITOSO. ¡BIENVENIDO A CINE VIP! UTILIZÁ EL CUPÓN BIENVENIDO20 EN TU PRIMERA COMPRA.');
+      this.successMessage.set('REGISTRO EXITOSO (RF-07 COMPLETO). ¡BIENVENIDO A CINE VIP! UTILIZÁ EL CUPÓN BIENVENIDO20 EN TU PRIMERA COMPRA.');
       setTimeout(() => {
         this.router.navigate(['/movies']);
       }, 2500);

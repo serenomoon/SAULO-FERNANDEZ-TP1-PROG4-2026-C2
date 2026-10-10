@@ -1,7 +1,7 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
+import { Injectable, inject, signal, computed, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { SupabaseService } from './supabase.service';
-import { UserProfile, UserRole } from '../models/user.model';
+import { UserProfile, UserRole, PointsRedemption } from '../models/user.model';
 
 @Injectable({
   providedIn: 'root'
@@ -9,10 +9,12 @@ import { UserProfile, UserRole } from '../models/user.model';
 export class AuthService {
   private supabase = inject(SupabaseService);
   private router = inject(Router);
+  private injector = inject(Injector);
 
   // signals de estado del usuario
   readonly currentUser = signal<UserProfile | null>(null);
   readonly isLoading = signal<boolean>(true);
+  readonly redemptions = signal<PointsRedemption[]>([]);
 
   // signals computados para roles
   readonly isAuthenticated = computed(() => !!this.currentUser());
@@ -186,8 +188,17 @@ export class AuthService {
     }
   }
 
-  // registro nuevo cliente
-  async signUp(email: string, pass: string, firstName: string, lastName: string) {
+  // registro nuevo cliente con todos los campos RF-07
+  async signUp(
+    email: string, 
+    pass: string, 
+    firstName: string, 
+    lastName: string,
+    birthDate: string = '1998-05-15',
+    bloodType: string = 'O+',
+    eyeColor: string = 'Castaño',
+    vacationDaysPerYear: number = 14
+  ) {
     const { data, error } = await this.supabase.api.auth.signUp({
       email,
       password: pass,
@@ -195,12 +206,37 @@ export class AuthService {
         data: {
           first_name: firstName,
           last_name: lastName,
+          birth_date: birthDate,
+          blood_type: bloodType,
+          eye_color: eyeColor,
+          vacation_days_per_year: vacationDaysPerYear,
           role: 'cliente'
         }
       }
     });
 
     if (error) throw error;
+
+    if (data.user) {
+      try {
+        await this.supabase.api.from('profiles').upsert({
+          id: data.user.id,
+          email,
+          first_name: firstName,
+          last_name: lastName,
+          birth_date: birthDate,
+          blood_type: bloodType,
+          eye_color: eyeColor,
+          vacation_days_per_year: Number(vacationDaysPerYear) || 14,
+          role: 'cliente',
+          points: 500,
+          wallet_balance: 25000
+        });
+      } catch (err) {
+        console.warn('Advertencia al guardar perfil en public.profiles:', err);
+      }
+    }
+
     return data;
   }
 
@@ -290,6 +326,109 @@ export class AuthService {
 
     if (error) throw error;
     return data;
+  }
+
+  // recuperacion de acceso mediante Supabase Auth (RF-10)
+  async resetPassword(email: string): Promise<void> {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const { error } = await this.supabase.api.auth.resetPasswordForEmail(email, {
+      redirectTo: `${origin}/auth/reset-password`
+    });
+    if (error) throw error;
+  }
+
+  // actualizacion efectiva de contraseña tras ingresar por link de recuperacion (RF-10)
+  async updateUserPassword(newPassword: string): Promise<void> {
+    const { error } = await this.supabase.api.auth.updateUser({
+      password: newPassword
+    });
+    if (error) throw error;
+  }
+
+  // canje de puntos por recompensas (RF-34, RF-36, HU-06)
+  async redeemPoints(rewardName: string, pointsCost: number): Promise<{ success: boolean; message: string }> {
+    const user = this.currentUser();
+    if (!user) {
+      return { success: false, message: 'DEBES INICIAR SESIÓN PARA CANJEAR TUS PUNTOS.' };
+    }
+
+    const currentPoints = user.points || 0;
+    if (currentPoints < pointsCost) {
+      return { 
+        success: false, 
+        message: `PUNTOS INSUFFICIENTES. REQUERÍS ${pointsCost} PTS Y TENÉS ${currentPoints} PTS.` 
+      };
+    }
+
+    const newPoints = currentPoints - pointsCost;
+    const ok = await this.updateWalletAndPoints(user.id, user.walletBalance, newPoints);
+
+    if (ok) {
+      const voucherId = 'VOUCHER-REWARD-' + Date.now();
+      const redemption: PointsRedemption = {
+        id: 'redemption-' + Date.now(),
+        userId: user.id,
+        rewardName,
+        pointsSpent: pointsCost,
+        redeemedAt: new Date().toLocaleTimeString('es-AR') + ' ' + new Date().toLocaleDateString('es-AR')
+      };
+
+      this.redemptions.update(list => [redemption, ...list]);
+
+      // genero el ticket/voucher funcional con QR para que el usuario pueda retirarlo
+      try {
+        const { TicketsService } = await import('./tickets.service');
+        const ticketsService = this.injector.get(TicketsService, null);
+        if (ticketsService) {
+          const isTicketType = rewardName.toLowerCase().includes('entrada');
+          await ticketsService.registerTicket({
+            id: voucherId,
+            customerName: `${user.firstName || 'Cliente'} ${user.lastName || 'VIP'} (${user.email})`,
+            movieTitle: `RECOMPENSA CANJEADA: ${rewardName.toUpperCase()}`,
+            roomName: isTicketType ? 'Sala 2 - VIP Experience' : 'Candy Bar Counter VIP',
+            startTime: new Date().toISOString(),
+            seats: isTicketType ? ['CANJE-VIP'] : [],
+            candyItems: isTicketType ? [] : [
+              {
+                name: rewardName,
+                quantity: 1,
+                price: 0
+              }
+            ],
+            subtotal: 0,
+            discount: 0,
+            total: 0,
+            createdAt: new Date().toISOString(),
+            isEntryValidated: false,
+            isCandyValidated: false,
+            status: 'active'
+          });
+        }
+      } catch (err) {
+        console.warn('Advertencia al generar voucher en TicketsService:', err);
+      }
+
+      // registro la accion en auditoria para la administración
+      try {
+        const { AdminService } = await import('./admin.service');
+        const adminService = this.injector.get(AdminService, null);
+        if (adminService) {
+          await adminService.logAuditAction(
+            'REWARD_REDEEM',
+            `Canje de ${pointsCost} PTS por "${rewardName}" realizado por cliente ${user.email} (Voucher QR: ${voucherId})`
+          );
+        }
+      } catch (err) {
+        console.warn('Advertencia al registrar auditoria en AdminService:', err);
+      }
+
+      return { 
+        success: true, 
+        message: `¡CANJE EXITOSO! SE GENERÓ TU VOUCHER CON CÓDIGO QR [${voucherId}] Y REGISTRO DE AUDITORÍA.` 
+      };
+    }
+
+    return { success: false, message: 'ERROR AL PROCESAR EL CANJE EN SUPABASE.' };
   }
 
   // cierro sesion

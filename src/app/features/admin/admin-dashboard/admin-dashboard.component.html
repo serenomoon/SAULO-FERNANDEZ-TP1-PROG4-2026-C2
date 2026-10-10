@@ -133,22 +133,46 @@
           <span class="metric-sub">Espectadores validados en sala</span>
         </div>
 
+        <!-- RF-54: Estadística de Película más vista por semana -->
         <div class="metric-card">
-          <span class="metric-lbl"><i class="fas fa-film me-1"></i> PELÍCULAS ACTIVAS</span>
-          <div class="metric-val">{{ moviesService.movies().length }}</div>
-          <span class="metric-sub">Títulos en catálogo de proyección</span>
+          <span class="metric-lbl"><i class="fas fa-calendar-week me-1"></i> MÁS VISTA / SEMANA (RF-54)</span>
+          <div class="metric-val text-amber" style="font-size: 1.1rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+            {{ topMovieWeekly.title | uppercase }}
+          </div>
+          <span class="metric-sub">> {{ topMovieWeekly.count }} entradas vendidas los últimos 7 días</span>
+        </div>
+
+        <!-- RF-54: Estadística de Película más vista por mes -->
+        <div class="metric-card">
+          <span class="metric-lbl"><i class="fas fa-calendar-alt me-1"></i> MÁS VISTA / MES (RF-54)</span>
+          <div class="metric-val text-cyan" style="font-size: 1.1rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+            {{ topMovieMonthly.title | uppercase }}
+          </div>
+          <span class="metric-sub">> {{ topMovieMonthly.count }} entradas vendidas los últimos 30 días</span>
+        </div>
+
+        <!-- RF-55: Producto Candy Bar más vendido -->
+        <div class="metric-card">
+          <span class="metric-lbl"><i class="fas fa-cookie-bite me-1"></i> CANDY MÁS VENDIDO (RF-55)</span>
+          <div class="metric-val text-green" style="font-size: 1.1rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+            {{ topCandyProduct.name | uppercase }}
+          </div>
+          <span class="metric-sub">> {{ topCandyProduct.count }} unidades vendidas en confitería</span>
         </div>
       </div>
 
-      <!-- acciones de exportacion -->
+      <!-- acciones de exportacion y despacho -->
       <div class="export-actions-card">
-        <h3 class="export-title">> ACCIONES DE EXPORTACIÓN Y GENERACIÓN DE INFORMES</h3>
+        <h3 class="export-title">> ACCIONES DE EXPORTACIÓN Y DESPACHO OPERATIVO</h3>
         <div class="export-buttons-flex">
           <button class="btn-export-excel" (click)="exportSalesCsv()">
             <i class="fas fa-file-excel me-2"></i> EXPORTAR REPORTE DE VENTAS A EXCEL (.CSV)
           </button>
           <button class="btn-export-pdf" (click)="printPdfReport()">
             <i class="fas fa-file-pdf me-2"></i> GENERAR INFORME EJECUTIVO PDF / IMPRIMIR
+          </button>
+          <button class="btn-export-excel" style="border-color: #00f0ff; color: #00f0ff;" (click)="sendReleaseAlertsToUsers()">
+            <i class="fas fa-bell me-2"></i> DESPACHAR ALERTAS PUSH DE ESTRENOS (RF-49)
           </button>
         </div>
       </div>

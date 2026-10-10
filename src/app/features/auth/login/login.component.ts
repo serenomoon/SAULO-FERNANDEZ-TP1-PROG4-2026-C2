@@ -21,6 +21,46 @@ export class LoginComponent {
   readonly isSubmitting: WritableSignal<boolean> = signal<boolean>(false);
   readonly errorMessage: WritableSignal<string | null> = signal<string | null>(null);
 
+  // RF-10: Recuperación de contraseña con Supabase Auth
+  readonly showResetModal = signal<boolean>(false);
+  readonly resetEmail = signal<string>('');
+  readonly resetSuccessMessage = signal<string | null>(null);
+  readonly resetErrorMessage = signal<string | null>(null);
+  readonly isResetting = signal<boolean>(false);
+
+  openResetModal(): void {
+    this.resetEmail.set(this.email());
+    this.resetErrorMessage.set(null);
+    this.resetSuccessMessage.set(null);
+    this.showResetModal.set(true);
+  }
+
+  closeResetModal(): void {
+    this.showResetModal.set(false);
+  }
+
+  async sendPasswordReset(): Promise<void> {
+    this.resetErrorMessage.set(null);
+    this.resetSuccessMessage.set(null);
+
+    const targetEmail = this.resetEmail().trim();
+    if (!targetEmail) {
+      this.resetErrorMessage.set('POR FAVOR INGRESA TU CORREO ELECTRÓNICO REGISTRADO.');
+      return;
+    }
+
+    this.isResetting.set(true);
+    try {
+      await this.authService.resetPassword(targetEmail);
+      this.resetSuccessMessage.set(`✅ ENLACE ENVIADO: Se envió un correo a ${targetEmail} con instrucciones de restablecimiento de Supabase Auth (RF-10).`);
+    } catch (err: any) {
+      console.error('Error al solicitar reset de clave:', err);
+      this.resetErrorMessage.set(err?.message || 'ERROR AL SOLICITAR RECUPERACIÓN. VERIFICA EL CORREO E INTENTA NUEVAMENTE.');
+    } finally {
+      this.isResetting.set(false);
+    }
+  }
+
   async onSubmit(): Promise<void> {
     this.errorMessage.set(null);
     if (!this.email().trim() || !this.password()) {
@@ -48,7 +88,13 @@ export class LoginComponent {
     try {
       await this.authService.signInWithOAuth(provider);
     } catch (err: any) {
-      this.errorMessage.set(`ERROR CON PROVEEDOR ${provider.toUpperCase()}: ` + err?.message);
+      console.error(`OAuth error (${provider}):`, err);
+      const msg = err?.message || err?.msg || String(err);
+      if (msg.includes('not enabled') || msg.includes('validation_failed')) {
+        this.errorMessage.set(`⚠️ PROVEEDOR ${provider.toUpperCase()} NO ACTIVADO EN SUPABASE: Para usar ${provider.toUpperCase()} OAuth debés habilitar el proveedor en el panel de Supabase (Authentication -> Providers -> ${provider.toUpperCase()}). Podés ingresar con los botones de Acceso Rápido Demo o Email/Contraseña.`);
+      } else {
+        this.errorMessage.set(`ERROR CON PROVEEDOR ${provider.toUpperCase()}: ` + msg);
+      }
     }
   }
 

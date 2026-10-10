@@ -66,7 +66,7 @@
         </div>
       </div>
 
-      <!-- cupon de descuento -->
+      <!-- cupon de descuento y vouchers canjeados -->
       <div class="form-card">
         <h2 class="form-section-title">> 2. CUPÓN DE BIENVENIDA O BENEFICIO (RN-04)</h2>
         
@@ -75,15 +75,26 @@
             type="text" 
             class="terminal-input" 
             [(ngModel)]="couponCode" 
-            placeholder="EJ: BIENVENIDO20" 
+            placeholder="EJ: BIENVENIDO20 O CÓDIGO DE VOUCHER" 
           />
           <button class="btn-apply-coupon" (click)="applyCoupon()">
             <i class="fas fa-tag me-1"></i> APLICAR
           </button>
         </div>
 
-        <div *ngIf="appliedCoupon()" class="coupon-success-badge">
-          <span><i class="fas fa-check-circle text-emerald-400 me-1"></i> CUPÓN APLICADO: <strong>{{ appliedCoupon() }}</strong> (-20% OFF)</span>
+        <!-- vouchers de entradas canjeadas activables del usuario -->
+        <div *ngIf="activeEntryVouchers.length > 0 && !appliedCoupon()" class="active-vouchers-box mt-3">
+          <span class="lbl-voucher"><i class="fas fa-crown text-amber-400 me-1"></i> TENÉS VOUCHERS DE ENTRADA CANJEADOS DISPONIBLES:</span>
+          <div *ngFor="let v of activeEntryVouchers" class="voucher-chip-item mt-2">
+            <span class="v-name">{{ v.name | uppercase }}</span>
+            <button type="button" class="btn-apply-v" (click)="applyVoucherCode(v.id)">
+              [ APLICAR ESTE VOUCHER (100% OFF) ]
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="appliedCoupon()" class="coupon-success-badge mt-2">
+          <span><i class="fas fa-check-circle text-emerald-400 me-1"></i> BENEFICIO APLICADO: <strong>{{ appliedCoupon() }}</strong></span>
           <button class="btn-remove-coupon" (click)="removeCoupon()">[REMOVER]</button>
         </div>
       </div>
@@ -180,6 +191,17 @@
         </div>
 
         <div class="summary-divider"></div>
+
+        <!-- vouchers de puntos canjeados activables -->
+        <div *ngIf="activeEntryVouchers.length > 0 && !appliedCoupon()" class="active-vouchers-box mb-3">
+          <span class="lbl-voucher"><i class="fas fa-crown text-amber-400 me-1"></i> TENÉS VOUCHERS DE ENTRADA CANJEADOS:</span>
+          <div *ngFor="let v of activeEntryVouchers" class="voucher-chip-item mt-1">
+            <span class="v-name">{{ v.name | uppercase }}</span>
+            <button type="button" class="btn-apply-v" (click)="applyVoucherCode(v.id)">
+              [ APLICAR VOUCHER (100% OFF) ]
+            </button>
+          </div>
+        </div>
 
         <!-- totales y descuentos -->
         <div class="totals-breakdown">

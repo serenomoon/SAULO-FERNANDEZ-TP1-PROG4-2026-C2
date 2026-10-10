@@ -44,6 +44,7 @@ export class CheckoutComponent implements OnInit {
   readonly couponCode: WritableSignal<string> = signal<string>('');
   readonly appliedCoupon: WritableSignal<string | null> = signal<string | null>(null);
   readonly discountRate: WritableSignal<number> = signal<number>(0);
+  readonly fixedDiscountAmount: WritableSignal<number> = signal<number>(0);
 
   readonly paymentMethod: WritableSignal<'wallet' | 'card' | 'points'> = signal<'wallet' | 'card' | 'points'>('wallet');
   readonly isProcessing: WritableSignal<boolean> = signal<boolean>(false);
@@ -67,6 +68,9 @@ export class CheckoutComponent implements OnInit {
   }
   
   get discountAmount(): number {
+    if (this.fixedDiscountAmount() > 0) {
+      return Math.min(this.subtotal, this.fixedDiscountAmount());
+    }
     return Math.round(this.subtotal * this.discountRate());
   }
 
@@ -165,20 +169,87 @@ export class CheckoutComponent implements OnInit {
     }
   }
 
+  get activeEntryVouchers(): { id: string; name: string }[] {
+    const user = this.authService.currentUser();
+    const userEmail = user?.email?.toLowerCase().trim();
+
+    // 1. buscar en canjes de sesion
+    const inMemory = this.authService.redemptions()
+      .filter(r => r.rewardName.toLowerCase().includes('entrada') || r.rewardName.toLowerCase().includes('4d') || r.rewardName.toLowerCase().includes('vip'))
+      .map(r => ({ id: r.id, name: r.rewardName }));
+
+    // 2. buscar en tickets/vouchers guardados en Supabase
+    const fromTickets = this.ticketsService.tickets()
+      .filter(t => {
+        const isOwner = userEmail ? (t.customerName && t.customerName.toLowerCase().includes(userEmail)) : true;
+        const isVoucher = (t.id && t.id.toUpperCase().startsWith('VOUCHER')) ||
+          (t.movieTitle && (t.movieTitle.toUpperCase().includes('RECOMPENSA') || t.movieTitle.toUpperCase().includes('ENTRADA')));
+        const isUnused = t.status !== 'cancelled' && t.status !== 'used' && !t.isEntryValidated;
+        return isOwner && isVoucher && isUnused;
+      })
+      .map(t => ({ id: t.id, name: t.movieTitle }));
+
+    const combined = [...inMemory, ...fromTickets];
+    const uniqueMap = new Map<string, { id: string; name: string }>();
+    combined.forEach(item => uniqueMap.set(item.id, item));
+
+    return Array.from(uniqueMap.values());
+  }
+
+  applyVoucherCode(voucherCode: string): void {
+    this.couponCode.set(voucherCode);
+    this.applyCoupon();
+  }
+
   applyCoupon(): void {
     const code = this.couponCode().trim().toUpperCase();
+    if (!code) return;
+
     if (code === 'BIENVENIDO20') {
       this.appliedCoupon.set(code);
       this.discountRate.set(0.20); // 20% off
+      this.fixedDiscountAmount.set(0);
       this.errorMessage.set(null);
-    } else {
-      this.errorMessage.set('CÓDIGO DE CUPÓN INVÁLIDO O EXPIRADO.');
+      return;
     }
+
+    const matchedVoucher = this.activeEntryVouchers.find(v => 
+      v.id.toUpperCase().includes(code) || code.includes(v.id.toUpperCase())
+    );
+
+    const isVoucherMatch = !!matchedVoucher || code.startsWith('VOUCHER-') || code.includes('REWARD') || code.includes('ENTRADA');
+
+    if (isVoucherMatch) {
+      const voucherName = matchedVoucher ? matchedVoucher.name.toUpperCase() : code;
+      const is4dVoucher = voucherName.includes('4D');
+      const currentFormat = (this.showtime()?.format || '2D').toUpperCase();
+
+      if (is4dVoucher && !currentFormat.includes('4D')) {
+        this.errorMessage.set('ESTE VOUCHER DE PUNTOS ES VÁLIDO ÚNICAMENTE PARA FUNCIONES EN FORMATO 4D.');
+        return;
+      }
+
+      // calcula el descuento equivalente a 1 entrada VIP (aplica sobre el asiento de mayor valor VIP seleccionada)
+      const seats = this.seatsService.selectedSeats();
+      const seatPrices = seats.map(s => this.getSeatPrice(s));
+      const oneSeatPrice = seatPrices.length > 0 
+        ? Math.max(...seatPrices) 
+        : (this.showtime()?.baseTicketPrice ? Math.round(this.showtime()!.baseTicketPrice * 1.3) : 9360);
+
+      this.appliedCoupon.set(`${code} (1 ENTRADA VIP 4D 100% OFF)`);
+      this.discountRate.set(0);
+      this.fixedDiscountAmount.set(oneSeatPrice);
+      this.errorMessage.set(null);
+      return;
+    }
+
+    this.errorMessage.set('CÓDIGO DE CUPÓN O VOUCHER INVÁLIDO O EXPIRADO.');
   }
 
   removeCoupon(): void {
     this.appliedCoupon.set(null);
     this.discountRate.set(0);
+    this.fixedDiscountAmount.set(0);
     this.couponCode.set('');
   }
 
@@ -329,6 +400,17 @@ export class CheckoutComponent implements OnInit {
 
       // guarda el ticket en supabase
       await this.ticketsService.registerTicket(orderData);
+
+      // si se aplico un voucher de puntos (VOUCHER-REWARD-...), lo inhabilitamos para que no figure como activo
+      const applied = this.appliedCoupon();
+      if (applied && (applied.includes('VOUCHER-') || applied.includes('100% OFF'))) {
+        const match = applied.match(/VOUCHER-[^\s\)]+/i);
+        const voucherId = match ? match[0] : (this.couponCode().trim() || applied);
+        if (voucherId) {
+          await this.ticketsService.validateEntry(voucherId, 'CANJEADO_EN_CHECKOUT');
+          await this.ticketsService.fetchTicketsFromSupabase();
+        }
+      }
 
       // limpia la seleccion
       this.seatsService.clearSelection();

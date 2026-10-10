@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MoviesService, slugify } from '../../../core/services/movies.service';
 import { ShowtimesService } from '../../../core/services/showtimes.service';
+import { TicketsService } from '../../../core/services/tickets.service';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { Showtime } from '../../../core/models/showtime.model';
 import { Movie } from '../../../core/models/movie.model';
@@ -25,6 +26,12 @@ export interface CalendarDayCell {
   offset: number;
 }
 
+export interface TopMovieItem {
+  movie: Movie;
+  salesCount: number;
+  rank: number;
+}
+
 @Component({
   selector: 'app-movie-list',
   standalone: true,
@@ -35,6 +42,7 @@ export interface CalendarDayCell {
 export class MovieListComponent implements OnInit {
   readonly moviesService = inject(MoviesService);
   readonly showtimesService = inject(ShowtimesService);
+  readonly ticketsService = inject(TicketsService);
 
   readonly fallbackImage = 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=600&auto=format&fit=crop';
 
@@ -137,6 +145,42 @@ export class MovieListComponent implements OnInit {
     return this.moviesService.filteredMovies();
   });
 
+  // RF-06: Las tres películas más vendidas según criterio de entradas/butacas vendidas en tickets
+  readonly top3Movies = computed<TopMovieItem[]>(() => {
+    const movies = this.moviesService.movies();
+    const tickets = this.ticketsService.tickets();
+
+    const salesMap: Record<string, number> = {};
+
+    for (const t of tickets) {
+      if (t.status === 'cancelled') continue;
+      const title = t.movieTitle?.trim().toLowerCase();
+      if (!title) continue;
+      const seatsCount = Array.isArray(t.seats) && t.seats.length > 0 ? t.seats.length : 1;
+      salesMap[title] = (salesMap[title] || 0) + seatsCount;
+    }
+
+    const ranked = movies.map(movie => {
+      const titleKey = movie.title.trim().toLowerCase();
+      const salesCount = salesMap[titleKey] || 0;
+      return { movie, salesCount };
+    });
+
+    ranked.sort((a, b) => {
+      if (b.salesCount !== a.salesCount) return b.salesCount - a.salesCount;
+      if ((b.movie.averageRating || 0) !== (a.movie.averageRating || 0)) {
+        return (b.movie.averageRating || 0) - (a.movie.averageRating || 0);
+      }
+      if (b.movie.isRelease !== a.movie.isRelease) return b.movie.isRelease ? 1 : -1;
+      return a.movie.title.localeCompare(b.movie.title);
+    });
+
+    return ranked.slice(0, 3).map((item, index) => ({
+      ...item,
+      rank: index + 1
+    }));
+  });
+
   constructor() {
     effect(() => {
       const movies = this.moviesService.movies();
@@ -149,6 +193,7 @@ export class MovieListComponent implements OnInit {
   ngOnInit(): void {
     this.generateDateTabs();
     this.loadShowtimesForMovies();
+    this.ticketsService.fetchTicketsFromSupabase();
   }
 
   private formatDateToYMD(d: Date): string {
@@ -267,6 +312,10 @@ export class MovieListComponent implements OnInit {
 
   setGenre(genre: string): void {
     this.moviesService.selectedGenre.set(genre);
+  }
+
+  setFormat(format: string): void {
+    this.moviesService.selectedFormat.set(format);
   }
 
   setRating(rating: number | 'todos'): void {

@@ -619,3 +619,52 @@
   color: var(--terminal-green, #00ff66);
 }
 
+/* ==========================================================================
+   RF-45 & RF-49: ALERTAS DE PRÓXIMOS ESTRENOS
+   ========================================================================== */
+.release-alert-section {
+  width: 100%;
+}
+
+.alert-success-banner {
+  background: rgba(0, 255, 102, 0.12);
+  border: 1px solid var(--terminal-green);
+  color: var(--terminal-green);
+  padding: 0.65rem 0.85rem;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  border-radius: 3px;
+  box-shadow: 0 0 12px rgba(0, 255, 102, 0.2);
+}
+
+.btn-release-alert {
+  width: 100%;
+  background: #080a0c;
+  border: 1px solid var(--terminal-amber);
+  color: var(--terminal-amber);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: bold;
+  padding: 0.65rem 1rem;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: all 0.25s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-release-alert:hover {
+  background: rgba(255, 170, 0, 0.15);
+  box-shadow: 0 0 15px rgba(255, 170, 0, 0.4);
+}
+
+.btn-release-alert.subscribed {
+  background: rgba(0, 255, 102, 0.15);
+  border-color: var(--terminal-green);
+  color: var(--terminal-green);
+  box-shadow: 0 0 12px rgba(0, 255, 102, 0.3);
+}
+
+

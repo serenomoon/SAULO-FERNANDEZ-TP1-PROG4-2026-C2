@@ -76,15 +76,15 @@
       </div>
     </div>
 
-    <!-- grilla de telemetria rrhh -->
-    <div *ngIf="user.role === 'admin' || user.role === 'empleado'" class="telemetry-grid hr-grid">
-      <!-- dias de vacaciones -->
+    <!-- grilla de telemetria personal y biometrica RF-07 -->
+    <div class="telemetry-grid hr-grid">
+      <!-- fecha nac -->
       <div class="telemetry-card hr-card">
         <div class="card-bracket top-l">+</div>
         <div class="card-bracket top-r">+</div>
-        <span class="card-lbl"><i class="fas fa-umbrella-beach me-1"></i> DÍAS DE VACACIONES</span>
-        <div class="card-val text-amber">{{ user.vacationDaysPerYear || (user.role === 'admin' ? 30 : 20) }} DÍAS</div>
-        <span class="card-subhint">Legajo de personal WEYLAND-YUTANI</span>
+        <span class="card-lbl"><i class="fas fa-calendar-alt me-1"></i> FECHA DE NACIMIENTO</span>
+        <div class="card-val text-amber">{{ user.birthDate || '1998-05-15' }}</div>
+        <span class="card-subhint">Registro Biométrico Expediente #{{ user.id | slice:0:8 }}</span>
       </div>
 
       <!-- grupo sanguineo -->
@@ -92,17 +92,26 @@
         <div class="card-bracket top-l">+</div>
         <div class="card-bracket top-r">+</div>
         <span class="card-lbl"><i class="fas fa-notes-medical me-1"></i> GRUPO SANGUÍNEO</span>
-        <div class="card-val text-red">{{ user.bloodType || (user.role === 'admin' ? 'AB+' : 'A+') }}</div>
-        <span class="card-subhint">Ficha Médica Corp. Expediente #{{ user.id }}</span>
+        <div class="card-val text-red">{{ user.bloodType || 'O+' }}</div>
+        <span class="card-subhint">Ficha Médica Corp. RF-07</span>
       </div>
 
       <!-- color de ojos y biometria -->
       <div class="telemetry-card hr-card">
         <div class="card-bracket top-l">+</div>
         <div class="card-bracket top-r">+</div>
-        <span class="card-lbl"><i class="fas fa-eye me-1"></i> BIOMETRÍA / COLOR DE OJOS</span>
-        <div class="card-val text-cyan">{{ user.eyeColor || (user.role === 'admin' ? 'Gris' : 'Azul') }}</div>
+        <span class="card-lbl"><i class="fas fa-eye me-1"></i> COLOR DE OJOS</span>
+        <div class="card-val text-cyan">{{ user.eyeColor || 'Castaño' }}</div>
         <span class="card-subhint">Escaneo de retina verificado</span>
+      </div>
+
+      <!-- dias de vacaciones -->
+      <div class="telemetry-card hr-card">
+        <div class="card-bracket top-l">+</div>
+        <div class="card-bracket top-r">+</div>
+        <span class="card-lbl"><i class="fas fa-umbrella-beach me-1"></i> VACACIONES / AÑO</span>
+        <div class="card-val text-amber">{{ user.vacationDaysPerYear || 14 }} DÍAS</div>
+        <span class="card-subhint">Legajo de usuario WEYLAND-YUTANI</span>
       </div>
     </div>
 
@@ -154,6 +163,53 @@
           <span class="action-title">VALIDADOR DE ENTRADAS</span>
           <span class="action-desc">Verificar código QR de espectadores en sala</span>
         </a>
+      </div>
+    </section>
+
+    <!-- seccion de canje de puntos de fidelizacion (RF-34, RF-36) -->
+    <section *ngIf="user.role === 'cliente'" class="quick-nav-section mt-4">
+      <h2 class="section-title">> PROGRAMA DE FIDELIZACIÓN: CANJE DE PUNTOS POR RECOMPENSAS (RF-34)</h2>
+      <p class="card-subhint mb-3">
+        Tenés <strong>{{ user.points ?? 0 }} PTS</strong> disponibles. Canjeá tus puntos acumulados por entradas VIP o combos de Candy Bar (1 peso gastado = 1 punto acumulado, RN-14).
+      </p>
+
+      <div class="rewards-grid">
+        <div *ngFor="let reward of availableRewards" class="reward-card">
+          <div class="reward-header">
+            <i class="fas {{ reward.icon }} reward-icon"></i>
+            <span class="reward-cost">{{ reward.pointsCost }} PTS</span>
+          </div>
+          <h3 class="reward-name">{{ reward.name | uppercase }}</h3>
+          <button 
+            class="btn-redeem"
+            [disabled]="(user.points || 0) < reward.pointsCost"
+            (click)="redeemRewardAction(reward.name, reward.pointsCost)"
+          >
+            <span *ngIf="(user.points || 0) >= reward.pointsCost">[ CANJEAR POR {{ reward.pointsCost }} PTS ]</span>
+            <span *ngIf="(user.points || 0) < reward.pointsCost">[ PUNTOS INSUFICIENTES ]</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- historial de canjes (RF-36) -->
+      <div class="redemptions-history mt-4">
+        <h3 class="sub-section-title">> HISTORIAL DE CANJES DE RECOMPENSAS (RF-36)</h3>
+        <div *ngIf="authService.redemptions().length === 0" class="no-redemptions-box">
+          [ AÚN NO HAS REALIZADO NINGÚN CANJE DE PUNTOS EN ESTA SESIÓN ]
+        </div>
+
+        <div *ngIf="authService.redemptions().length > 0" class="redemptions-list">
+          <div *ngFor="let item of authService.redemptions()" class="redemption-item">
+            <div class="red-title">
+              <i class="fas fa-gift text-amber me-2"></i>
+              <strong>{{ item.rewardName | uppercase }}</strong>
+            </div>
+            <div class="red-meta">
+              <span class="pts-tag">-{{ item.pointsSpent }} PTS</span>
+              <span class="date-tag">{{ item.redeemedAt }}</span>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 

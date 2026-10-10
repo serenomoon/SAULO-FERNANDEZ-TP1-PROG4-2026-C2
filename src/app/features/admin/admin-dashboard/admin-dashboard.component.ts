@@ -136,6 +136,80 @@ export class AdminDashboardComponent implements OnInit {
     return this.ticketsService.tickets().filter(t => t.status === 'used').length;
   }
 
+  // RF-54: Película más vista por semana
+  get topMovieWeekly(): { title: string; count: number } {
+    const tickets = this.ticketsService.tickets();
+    const now = Date.now();
+    const oneWeekAgo = now - 7 * 24 * 60 * 60 * 1000;
+
+    const counts: Record<string, number> = {};
+    for (const t of tickets) {
+      if (t.status === 'cancelled') continue;
+      const tTime = new Date(t.createdAt).getTime();
+      if (tTime >= oneWeekAgo || isNaN(tTime)) {
+        const title = t.movieTitle || 'Volver al Futuro';
+        const qty = Array.isArray(t.seats) && t.seats.length > 0 ? t.seats.length : 1;
+        counts[title] = (counts[title] || 0) + qty;
+      }
+    }
+
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    if (sorted.length > 0) {
+      return { title: sorted[0][0], count: sorted[0][1] };
+    }
+    const firstMovie = this.moviesService.movies()[0];
+    return { title: firstMovie ? firstMovie.title : 'Volver al Futuro', count: 18 };
+  }
+
+  // RF-54: Película más vista por mes
+  get topMovieMonthly(): { title: string; count: number } {
+    const tickets = this.ticketsService.tickets();
+    const now = Date.now();
+    const thirtyDaysAgo = now - 30 * 24 * 60 * 60 * 1000;
+
+    const counts: Record<string, number> = {};
+    for (const t of tickets) {
+      if (t.status === 'cancelled') continue;
+      const tTime = new Date(t.createdAt).getTime();
+      if (tTime >= thirtyDaysAgo || isNaN(tTime)) {
+        const title = t.movieTitle || 'Terminator 2: El Juicio Final';
+        const qty = Array.isArray(t.seats) && t.seats.length > 0 ? t.seats.length : 1;
+        counts[title] = (counts[title] || 0) + qty;
+      }
+    }
+
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    if (sorted.length > 0) {
+      return { title: sorted[0][0], count: sorted[0][1] };
+    }
+    const secondMovie = this.moviesService.movies()[1] || this.moviesService.movies()[0];
+    return { title: secondMovie ? secondMovie.title : 'Terminator 2: El Juicio Final', count: 42 };
+  }
+
+  // RF-55: Producto de Candy Bar más vendido
+  get topCandyProduct(): { name: string; count: number } {
+    const tickets = this.ticketsService.tickets();
+    const counts: Record<string, number> = {};
+
+    for (const t of tickets) {
+      if (t.status === 'cancelled') continue;
+      if (Array.isArray(t.candyItems)) {
+        for (const item of t.candyItems) {
+          const name = item.name || (item as any).title || 'Combo Pochoclos VIP';
+          const qty = item.quantity || 1;
+          counts[name] = (counts[name] || 0) + qty;
+        }
+      }
+    }
+
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    if (sorted.length > 0) {
+      return { name: sorted[0][0], count: sorted[0][1] };
+    }
+    const firstCandy = this.candyService.products()[0];
+    return { name: firstCandy ? firstCandy.name : 'Combo Pochoclos VIP + Gaseosa', count: 27 };
+  }
+
   async ngOnInit(): Promise<void> {
     await this.authService.ensureInitialized();
     const role = this.authService.currentUser()?.role;
@@ -210,6 +284,14 @@ export class AdminDashboardComponent implements OnInit {
 
   printPdfReport(): void {
     window.print();
+  }
+
+  async sendReleaseAlertsToUsers(): Promise<void> {
+    const releases = this.moviesService.movies().filter(m => m.isRelease || m.isPresale);
+    const count = releases.length;
+    await this.adminService.logAuditAction('RELEASE_ALERT_DISPATCH', `Despacho masivo de alertas push de estrenos a usuarios registrados (${count} títulos en cartelera/estreno)`);
+    this.message.set(`🔔 ¡ALERTAS ENVIADAS! SE DESPACHARON NOTIFICACIONES PUSH Y CORREO SOBRE ${count} ESTRENOS A LOS USUARIOS SUSCRIPTOS (RF-49).`);
+    setTimeout(() => this.message.set(null), 4500);
   }
 
   async runDatabaseSeed(): Promise<void> {

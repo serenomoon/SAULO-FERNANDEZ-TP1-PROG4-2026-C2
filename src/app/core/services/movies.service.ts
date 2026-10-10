@@ -25,6 +25,7 @@ export class MoviesService {
   readonly isLoading = signal<boolean>(false);
   readonly searchTerm = signal<string>('');
   readonly selectedGenre = signal<string>('todos');
+  readonly selectedFormat = signal<string>('todos');
   readonly selectedRating = signal<number | 'todos'>('todos');
 
   // generos disponibles
@@ -34,11 +35,19 @@ export class MoviesService {
     return Array.from(set);
   });
 
-  // lista filtrada por busqueda genero y edad
+  // formatos disponibles (2D, 3D, 4D, 5D)
+  readonly availableFormats = computed(() => {
+    const set = new Set<string>();
+    this.movies().forEach(m => m.formats?.forEach(f => set.add(f)));
+    return Array.from(set);
+  });
+
+  // lista filtrada por busqueda, genero, formato y edad
   readonly filteredMovies = computed(() => {
     let list = this.movies();
     const term = this.searchTerm().toLowerCase().trim();
     const genre = this.selectedGenre();
+    const format = this.selectedFormat();
     const rating = this.selectedRating();
 
     if (term) {
@@ -49,6 +58,9 @@ export class MoviesService {
     }
     if (genre !== 'todos') {
       list = list.filter(m => m.genres?.includes(genre));
+    }
+    if (format !== 'todos') {
+      list = list.filter(m => m.formats?.includes(format as any));
     }
     if (rating !== 'todos') {
       list = list.filter(m => m.ageRating === rating);

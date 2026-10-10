@@ -241,12 +241,124 @@
   color: #9ca3af;
 }
 
-.link-register {
-  color: var(--terminal-green);
-  text-decoration: none;
-  font-weight: bold;
-}
-
 .link-register:hover {
   text-decoration: underline;
 }
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.btn-forgot-password {
+  background: none;
+  border: none;
+  color: var(--terminal-amber);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.2s ease;
+}
+
+.btn-forgot-password:hover {
+  color: var(--terminal-green);
+  text-decoration: underline;
+}
+
+.success-banner {
+  background: rgba(0, 255, 102, 0.12);
+  border: 1px solid var(--terminal-green);
+  color: var(--terminal-green);
+  padding: 0.8rem 1rem;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+/* modal de recuperacion RF-10 */
+.reset-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(4, 8, 12, 0.85);
+  backdrop-filter: blur(6px);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.reset-modal-card {
+  background: var(--industrial-panel);
+  border: 2px solid var(--terminal-green);
+  border-radius: 4px;
+  width: 500px;
+  max-width: 95vw;
+  padding: 1.5rem;
+  box-shadow: 0 0 30px rgba(0, 255, 102, 0.25);
+  box-sizing: border-box;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.btn-close-modal {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.btn-close-modal:hover {
+  color: #ff4757;
+}
+
+.modal-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1.25rem;
+  color: var(--terminal-green);
+  margin: 0 0 0.5rem 0;
+}
+
+.modal-desc {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  margin-bottom: 1.25rem;
+  line-height: 1.4;
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
+
+.btn-close-secondary {
+  background: #1e293b;
+  color: #94a3b8;
+  border: 1px solid #334155;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.82rem;
+  padding: 0.6rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-close-secondary:hover {
+  background: #334155;
+  color: #ffffff;
+}
+

@@ -31,6 +31,50 @@
     </div>
   </section>
 
+  <!-- seccion RF-06: Top 3 Películas Más Vendidas -->
+  <section class="top3-movies-section" *ngIf="top3Movies().length > 0">
+    <div class="top3-header">
+      <div class="top3-title-group">
+        <span class="rf-badge">[ RF-06 ]</span>
+        <h2 class="top3-title">TOP 3 PELÍCULAS MÁS VENDIDAS</h2>
+      </div>
+      <span class="top3-subtitle">> CRITERIO: ENTRADAS VENDIDAS EN TAQUILLA NOSTROMO</span>
+    </div>
+
+    <div class="top3-grid">
+      <article *ngFor="let item of top3Movies()" class="top3-card" [class.rank-gold]="item.rank === 1" [class.rank-silver]="item.rank === 2" [class.rank-bronze]="item.rank === 3">
+        <div class="top3-rank-badge">
+          <span class="rank-num">#{{ item.rank }}</span>
+          <span class="rank-title">{{ item.rank === 1 ? 'N.º 1 TAQUILLA' : item.rank === 2 ? 'TOP 2' : 'TOP 3' }}</span>
+        </div>
+
+        <div class="top3-poster-box" [routerLink]="['/movies', getMovieSlug(item.movie.title)]">
+          <img [src]="item.movie.posterUrl" [alt]="item.movie.title" (error)="onImageError($event)" loading="lazy" />
+          <div class="top3-poster-overlay"></div>
+          <div class="top3-sales-badge">
+            <i class="fas fa-ticket-alt"></i>
+            <span>{{ item.salesCount }} {{ item.salesCount === 1 ? 'ENTRADA' : 'ENTRADAS' }} VENDIDAS</span>
+          </div>
+        </div>
+
+        <div class="top3-info">
+          <h3 class="top3-movie-title" [routerLink]="['/movies', getMovieSlug(item.movie.title)]">
+            {{ item.movie.title | uppercase }}
+          </h3>
+          <div class="top3-meta-tags">
+            <span class="tag tag-rating">★ {{ item.movie.averageRating ? (item.movie.averageRating | number:'1.1-1') : '4.8' }}</span>
+            <span class="tag tag-age">{{ item.movie.ageRating === 0 ? 'ATP' : '+' + item.movie.ageRating }}</span>
+            <span class="tag tag-duration">{{ item.movie.durationMinutes }} MIN</span>
+          </div>
+          <a [routerLink]="['/movies', getMovieSlug(item.movie.title)]" class="top3-action-btn">
+            <span>[ VER CARTELERA ]</span>
+            <i class="fas fa-chevron-right"></i>
+          </a>
+        </div>
+      </article>
+    </div>
+  </section>
+
   <!-- seccion 2: selector de fechas -->
   <section class="date-bar-nitehawk">
     <div class="date-tabs-container">
@@ -72,6 +116,17 @@
       <button *ngFor="let genre of moviesService.availableGenres()" class="chip"
         [class.active]="moviesService.selectedGenre() === genre" (click)="setGenre(genre)">
         {{ genre | uppercase }}
+      </button>
+    </div>
+
+    <div class="filter-chips mt-2">
+      <span class="filter-label">[FORMATO]:</span>
+      <button class="chip" [class.active]="moviesService.selectedFormat() === 'todos'" (click)="setFormat('todos')">
+        TODOS
+      </button>
+      <button *ngFor="let fmt of moviesService.availableFormats()" class="chip"
+        [class.active]="moviesService.selectedFormat() === fmt" (click)="setFormat(fmt)">
+        [{{ fmt }}]
       </button>
     </div>
   </section>

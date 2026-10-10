@@ -25,24 +25,33 @@ export class SeatSelectionComponent implements OnInit {
   readonly showtime = signal<Showtime | null>(null);
   readonly movie = signal<Movie | null>(null);
   readonly isLoading = signal<boolean>(true);
+  readonly validationError = signal<string | null>(null);
 
   async ngOnInit(): Promise<void> {
     const showtimeId = this.route.snapshot.paramMap.get('showtimeId');
     if (showtimeId) {
-      // extrae movieid si el id de la funcion viene con el formato showtime-movieid-idx
-      const parts = showtimeId.split('-');
-      const movieId = parts.length >= 2 ? parts.slice(1, -1).join('-') : showtimeId;
+      let showtimeData = await this.showtimesService.getShowtimeById(showtimeId);
+      let movieData: Movie | null = null;
 
-      const showtimeData = (await this.showtimesService.getShowtimesForMovie(movieId))
-        .find(s => s.id === showtimeId) || null;
+      if (showtimeData) {
+        movieData = await this.moviesService.getMovieById(showtimeData.movieId);
+      } else {
+        // si se envio id de pelicula en vez de id de funcion
+        movieData = await this.moviesService.getMovieByIdOrSlug(showtimeId);
+        if (movieData) {
+          const list = await this.showtimesService.getShowtimesForMovie(movieData.id);
+          if (list.length > 0) {
+            showtimeData = list[0];
+          }
+        }
+      }
 
       this.showtime.set(showtimeData);
-
-      const movieData = await this.moviesService.getMovieById(movieId);
       this.movie.set(movieData);
 
+      const targetId = showtimeData ? showtimeData.id : showtimeId;
       const basePrice = showtimeData ? showtimeData.baseTicketPrice : 4500;
-      await this.seatsService.loadSeatMap(showtimeId, basePrice);
+      await this.seatsService.loadSeatMap(targetId, basePrice);
     }
     this.isLoading.set(false);
   }
@@ -53,6 +62,7 @@ export class SeatSelectionComponent implements OnInit {
   }
 
   toggleSeat(seatId: string): void {
+    this.validationError.set(null);
     this.seatsService.toggleSeat(seatId);
   }
 
@@ -61,7 +71,16 @@ export class SeatSelectionComponent implements OnInit {
   }
 
   proceedToCandyOrCheckout(): void {
+    this.validationError.set(null);
     if (this.seatsService.ticketCount() === 0) return;
+
+    // RF-21 / RN-05: Validador propio de Butacas Contiguas
+    const validation = this.seatsService.validateContiguousSelection();
+    if (!validation.isValid) {
+      this.validationError.set(validation.errorMessage || 'REGLA RN-05: LAS BUTACAS SELECCIONADAS DEBEN SER CONTIGUAS.');
+      return;
+    }
+
     // va para el candy o checkout pasando la funcion
     const stId = this.seatsService.showtimeId();
     this.router.navigate(['/candy-bar'], { queryParams: { showtimeId: stId } });

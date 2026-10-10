@@ -203,6 +203,55 @@
   font-weight: bold;
 }
 
+.active-vouchers-box {
+  background: rgba(255, 184, 0, 0.08);
+  border: 1px dashed var(--terminal-amber);
+  padding: 0.85rem;
+  border-radius: 4px;
+}
+
+.lbl-voucher {
+  display: block;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--terminal-amber);
+  margin-bottom: 0.4rem;
+}
+
+.voucher-chip-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  background: #080a0c;
+  border: 1px solid var(--industrial-border);
+  padding: 0.4rem 0.6rem;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.8rem;
+}
+
+.v-name {
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.btn-apply-v {
+  background: var(--terminal-amber);
+  color: #080a0c;
+  border: none;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: bold;
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-apply-v:hover {
+  background: #ffc424;
+  box-shadow: 0 0 10px rgba(255, 184, 0, 0.5);
+}
+
 .coupon-success-badge {
   display: flex;
   justify-content: space-between;

@@ -83,6 +83,23 @@
           <span *ngFor="let fmt of movie()!.formats" class="fmt-tag">[{{ fmt }}]</span>
           <span *ngFor="let lang of movie()!.languages" class="lang-tag">[{{ lang }}]</span>
         </div>
+
+        <!-- RF-45 / RF-49: Boton y Alerta de Proximos Estrenos -->
+        <div class="release-alert-section mt-3">
+          <div *ngIf="alertMessage()" class="alert-success-banner mb-2">
+            {{ alertMessage() }}
+          </div>
+
+          <button 
+            class="btn-release-alert"
+            [class.subscribed]="subscribedAlert()"
+            (click)="subscribeToReleaseAlert()"
+          >
+            <i class="fas fa-bell me-2"></i>
+            <span *ngIf="!subscribedAlert()">[ RECIBIR ALERTA DE PRÓXIMO ESTRENO (RF-45, RF-49) ]</span>
+            <span *ngIf="subscribedAlert()">[ SUSCRIPCIÓN A ALERTA ACTIVADA ✓ ]</span>
+          </button>
+        </div>
       </div>
 
       <!-- seleccion de funciones y horarios -->
