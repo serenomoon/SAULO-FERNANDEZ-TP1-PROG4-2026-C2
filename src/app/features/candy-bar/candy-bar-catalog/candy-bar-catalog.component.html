@@ -1,5 +1,9 @@
-<div class="cine-container">
-  <!-- Header Terminal Candy Bar -->
+  <!-- banner de notificacion -->
+  <div *ngIf="notificationMsg()" class="success-toast">
+    <i class="fas fa-exclamation-circle me-2"></i> {{ notificationMsg() }}
+  </div>
+
+  <!-- header terminal candy bar -->
   <header class="terminal-header">
     <div class="crt-screen-overlay"></div>
     <div class="header-top-bar">
@@ -12,7 +16,7 @@
     <p class="terminal-subtitle">SNACKS RECIÉN HECHOS, BEBIDAS HELADAS Y CANJE DE PUNTOS DE FIDELIZACIÓN (RN-07)</p>
   </header>
 
-  <!-- Filtro por Categorías -->
+  <!-- filtro por categorias -->
   <section class="control-console">
     <div class="filter-chips">
       <span class="filter-label">[CATEGORÍA]:</span>
@@ -54,7 +58,7 @@
     </div>
   </section>
 
-  <!-- Grilla de Productos Candy -->
+  <!-- grilla de productos candy -->
   <main class="candy-grid">
     <article *ngFor="let product of candyService.filteredProducts()" class="candy-card">
       <div class="card-bracket top-l">+</div>
@@ -81,7 +85,7 @@
           <span *ngIf="product.pointsCost" class="points-tag"><i class="fas fa-star text-amber-400"></i> {{ product.pointsCost }} PTS</span>
         </div>
 
-        <!-- Selector de Cantidad -->
+        <!-- selector de cantidad -->
         <div class="quantity-controls">
           <button class="btn-qty" (click)="decrease(product)" [disabled]="getQuantity(product.id) === 0">-</button>
           <span class="qty-value">{{ getQuantity(product.id) }}</span>
@@ -91,7 +95,7 @@
     </article>
   </main>
 
-  <!-- Panel Inferior de Checkout -->
+  <!-- panel inferior de checkout -->
   <footer class="order-summary-panel">
     <div class="summary-content">
       <div class="summary-details">
@@ -116,4 +120,32 @@
       </div>
     </div>
   </footer>
-</div>
+
+  <!-- modal de decision al comprar candy standalone -->
+  <div *ngIf="showChoiceModal()" class="modal-backdrop" (click)="showChoiceModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="card-bracket top-l">+</div>
+      <div class="card-bracket top-r">+</div>
+
+      <h2 class="modal-title">> SELECCIÓN DE MODALIDAD DE COMPRA</h2>
+      <p class="modal-subtitle">Tenés <strong>{{ candyService.totalItemsCount() }} producto(s)</strong> agregados al Candy Bar. ¿Cómo deseás continuar?</p>
+
+      <div class="choice-modal-grid">
+        <button class="choice-card btn-standalone-candy" (click)="buyStandaloneCandy()">
+          <i class="fas fa-store choice-icon text-amber"></i>
+          <span class="choice-title">COMPRAR SOLO CANDY BAR</span>
+          <span class="choice-desc">Generar ticket QR exclusivo para retiro directo en el mostrador de Confitería VIP</span>
+        </button>
+
+        <button class="choice-card btn-associate-movie" (click)="associateWithMovie()">
+          <i class="fas fa-film choice-icon text-cyan"></i>
+          <span class="choice-title">ASOCIAR A UNA PELÍCULA</span>
+          <span class="choice-desc">Ir a la Cartelera para elegir película, función y butacas en un solo ticket</span>
+        </button>
+      </div>
+
+      <div class="modal-actions mt-3">
+        <button class="btn-cancel" (click)="showChoiceModal.set(false)">[ VOLVER A SELECCIÓN DE CANDY ]</button>
+      </div>
+    </div>
+  </div>

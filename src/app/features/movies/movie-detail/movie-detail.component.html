@@ -1,20 +1,20 @@
 <div class="cine-container">
-  <!-- Carga -->
+  <!-- carga -->
   <div *ngIf="isLoading()" class="loading-state">
     <div class="terminal-loader">[ CARGANDO DATOS TÉCNICOS Y FUNCIONES... ]</div>
   </div>
 
-  <!-- Error / No Encontrado -->
+  <!-- error o no encontrado -->
   <div *ngIf="!isLoading() && !movie()" class="empty-state">
     <span class="empty-icon">[!]</span>
     <h3>REGISTRO NO ENCONTRADO EN LA BASE DE DATOS</h3>
     <a routerLink="/movies" class="btn-back">VOLVER AL CATÁLOGO</a>
   </div>
 
-  <!-- Detalle de Película & Selección de Funciones -->
+  <!-- detalle de pelicula y funciones -->
   <main *ngIf="!isLoading() && movie()" class="movie-detail-layout">
 
-    <!-- Columna Izquierda: Monitor CRT & Afiche Oficial -->
+    <!-- columna izquierda: afiche -->
     <aside class="poster-section">
       <div class="poster-card">
         <div class="card-bracket top-l">+</div>
@@ -40,7 +40,7 @@
       </div>
     </aside>
 
-    <!-- Columna Derecha: Telemetría, Sinopsis & Funciones -->
+    <!-- columna derecha: sinopsis y funciones -->
     <section class="info-section">
       <div class="telemetry-panel">
         <div class="panel-header">
@@ -52,11 +52,23 @@
 
         <div class="meta-tags">
           <span class="meta-badge"><i class="far fa-clock"></i> {{ movie()!.durationMinutes }} MINUTOS</span>
-          <span class="meta-badge" *ngIf="movie()!.averageRating"><i class="fas fa-star text-amber-400"></i> SCORE: {{ movie()!.averageRating?.toFixed(1) }} / 5.0</span>
+          
+          <span 
+            class="meta-badge" 
+            *ngIf="getRatingInfo() as info"
+            [class.rating-clickable]="info.count > 0"
+            (click)="info.count > 0 && openCommunityReviewsModal()"
+            [title]="info.count > 0 ? 'Click para ver todas las reseñas de la comunidad' : 'Sin reseñas registradas'"
+          >
+            <i class="fas fa-star text-amber-400 me-1" *ngIf="info.count > 0"></i>
+            <i class="far fa-star me-1" *ngIf="info.count === 0" style="color: #64748b;"></i>
+            {{ info.count > 0 ? ('SCORE: ' + info.average.toFixed(1) + ' / 5.0 (' + info.count + (info.count === 1 ? ' RESEÑA)' : ' RESEÑAS)')) : 'SCORE: SIN CALIFICAR' }}
+            <i class="fas fa-external-link-alt ms-2 opacity-70" *ngIf="info.count > 0" style="font-size: 0.75rem;"></i>
+          </span>
           <span class="meta-badge"><i class="far fa-calendar-alt"></i> ESTRENO: {{ movie()!.createdAt }}</span>
         </div>
 
-        <!-- Advertencia de Edad -->
+        <!-- advertencia de edad -->
         <div *ngIf="movie()!.ageRating && movie()!.ageRating! > 0" class="age-warning-banner">
           <i class="fas fa-exclamation-triangle"></i> ADVERTENCIA DE CLASIFICACIÓN (+{{ movie()!.ageRating }}): SE REQUERIRÁ VALIDACIÓN DE DNI/FECHA DE NACIMIENTO EN EL CHECKOUT (RN-01).
         </div>
@@ -73,7 +85,7 @@
         </div>
       </div>
 
-      <!-- Selección de Funciones y Horarios -->
+      <!-- seleccion de funciones y horarios -->
       <div class="showtimes-console">
         <div class="console-header">
           <h3>> FUNCIONES Y HORARIOS DISPONIBLES</h3>
@@ -84,7 +96,7 @@
           <i class="fas fa-info-circle"></i> NO HAY FUNCIONES DISPONIBLES PARA ESTA PELÍCULA.
         </div>
 
-        <!-- Lista de Funciones -->
+        <!-- lista de funciones -->
         <div *ngIf="showtimes().length > 0" class="showtimes-grid">
           <article 
             *ngFor="let st of showtimes()" 
@@ -93,7 +105,10 @@
             (click)="selectShowtime(st)"
           >
             <div class="showtime-header">
-              <span class="st-time"><i class="far fa-clock"></i> {{ st.startTime | date:'HH:mm' }} HS</span>
+              <div class="st-time-box">
+                <span class="st-time"><i class="far fa-clock me-1"></i> {{ st.startTime | date:'HH:mm' }} HS</span>
+                <span class="st-date-sub">{{ getFormattedDay(st.startTime) }}</span>
+              </div>
               <span class="st-price">${{ st.baseTicketPrice }} ARS</span>
             </div>
             
@@ -106,7 +121,7 @@
           </article>
         </div>
 
-        <!-- Botón Proceder a Butacas -->
+        <!-- boton proceder a butacas -->
         <div class="action-footer">
           <button 
             class="btn-proceed" 
@@ -119,4 +134,59 @@
       </div>
     </section>
   </main>
+
+  <!-- modal de resenas de la comunidad -->
+  <div class="reviews-modal-overlay" *ngIf="showCommunityReviewsModal()" (click)="closeCommunityReviewsModal()">
+    <div class="reviews-modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="header-title">
+          <span class="modal-tag">[ RESEÑAS DE LA COMUNIDAD ]</span>
+          <h2 class="modal-movie-title">{{ movie()?.title | uppercase }}</h2>
+        </div>
+        <button type="button" class="btn-close-modal" (click)="closeCommunityReviewsModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" *ngIf="getRatingInfo() as info">
+        <!-- resumen de puntuacion -->
+        <div class="community-score-summary">
+          <div class="score-big">
+            <span class="num">{{ info.average.toFixed(1) }}</span>
+            <span class="max">/ 5.0</span>
+          </div>
+          <div class="stars-summary">
+            <div>
+              <i *ngFor="let s of getStarArray(info.average)" class="fas fa-star star-filled text-amber-400"></i>
+            </div>
+            <span class="total-reviews-count">({{ info.count }} {{ info.count === 1 ? 'reseña' : 'reseñas' }} en total)</span>
+          </div>
+        </div>
+
+        <!-- lista de resenas -->
+        <div class="reviews-scroll-list">
+          <article class="user-review-card" *ngFor="let rev of info.reviews">
+            <div class="rev-card-header">
+              <div class="user-info">
+                <i class="fas fa-user-circle user-avatar"></i>
+                <span class="user-name">{{ rev.userName || rev.userEmail || 'Cliente VIP' }}</span>
+              </div>
+              <div class="rev-rating">
+                <i *ngFor="let s of getStarArray(rev.rating)" class="fas fa-star star-filled text-amber-400 me-1"></i>
+                <span class="rating-val">({{ rev.rating }}/5)</span>
+              </div>
+            </div>
+            
+            <p class="rev-comment">"{{ rev.comment }}"</p>
+            
+            <div class="rev-footer" *ngIf="rev.createdAt">
+              <span class="rev-date">{{ rev.createdAt | date:'dd/MM/yyyy HH:mm' }} HS</span>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-close-reviews" (click)="closeCommunityReviewsModal()">CERRAR VISTA</button>
+      </div>
+    </div>
+  </div>
 </div>

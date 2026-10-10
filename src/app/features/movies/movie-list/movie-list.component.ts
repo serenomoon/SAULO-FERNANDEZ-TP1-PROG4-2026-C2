@@ -42,7 +42,7 @@ export class MovieListComponent implements OnInit {
   readonly selectedDateOffset = signal<number>(0);
   readonly dateOffsetStart = signal<number>(0);
 
-  // Estado del Modal de Calendario Custom
+  // estado del modal de calendario custom
   readonly showCalendarModal = signal<boolean>(false);
   readonly calendarViewDate = signal<Date>(new Date());
 
@@ -58,7 +58,7 @@ export class MovieListComponent implements OnInit {
     const month = viewDate.getMonth();
 
     const firstDay = new Date(year, month, 1);
-    const startDayOfWeek = (firstDay.getDay() + 6) % 7; // Lunes = 0, Domingo = 6
+    const startDayOfWeek = (firstDay.getDay() + 6) % 7; // lunes = 0, domingo = 6
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const daysInPrevMonth = new Date(year, month, 0).getDate();
 
@@ -66,7 +66,7 @@ export class MovieListComponent implements OnInit {
     const available = this.availableDates();
     const cells: CalendarDayCell[] = [];
 
-    // Días del mes anterior
+    // dias del mes anterior
     for (let i = startDayOfWeek - 1; i >= 0; i--) {
       const dayNum = daysInPrevMonth - i;
       const prevDate = new Date(year, month - 1, dayNum);
@@ -84,7 +84,7 @@ export class MovieListComponent implements OnInit {
       });
     }
 
-    // Días del mes actual
+    // dias del mes actual
     for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
       const currDate = new Date(year, month, dayNum);
       const fullDateStr = this.formatDateToYMD(currDate);
@@ -101,7 +101,7 @@ export class MovieListComponent implements OnInit {
       });
     }
 
-    // Completar la grilla con días del mes siguiente
+    // completar la grilla con dias del mes siguiente
     const remaining = (7 - (cells.length % 7)) % 7;
     for (let dayNum = 1; dayNum <= remaining; dayNum++) {
       const nextDate = new Date(year, month + 1, dayNum);
@@ -122,27 +122,19 @@ export class MovieListComponent implements OnInit {
     return cells;
   });
 
-  // Ventana visible de 5 pestañas de fechas para la barra estilo carrusel
+  // ventana visible de 5 pestanas de fechas para la barra estilo carrusel
   readonly visibleDateTabs = computed<DateTab[]>(() => {
     const all = this.availableDates();
     const start = Math.min(this.dateOffsetStart(), Math.max(0, all.length - 5));
     return all.slice(start, start + 5);
   });
 
-  // Mapa de funciones por ID de película
+  // mapa de funciones por id de pelicula
   readonly movieShowtimesMap = signal<Record<string, Showtime[]>>({});
 
-  // Películas filtradas por búsqueda, género Y disponibilidad de funciones en la fecha elegida
+  // peliculas en cartelera filtradas por busqueda, genero y clasificacion
   readonly displayMovies = computed<Movie[]>(() => {
-    const filtered = this.moviesService.filteredMovies();
-    if (Object.keys(this.movieShowtimesMap()).length === 0) {
-      return filtered;
-    }
-
-    return filtered.filter(movie => {
-      const showtimesOnDate = this.getShowtimesForMovieAndSelectedDate(movie.id);
-      return showtimesOnDate.length > 0;
-    });
+    return this.moviesService.filteredMovies();
   });
 
   constructor() {

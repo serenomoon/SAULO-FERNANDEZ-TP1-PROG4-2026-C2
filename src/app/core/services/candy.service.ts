@@ -93,21 +93,21 @@ export class CandyService {
   readonly selectedCategory = signal<string>('todos');
   readonly isLoading = signal<boolean>(false);
 
-  // Filtra los productos según la categoría seleccionada
+  // filtro los productos segun la categoria
   readonly filteredProducts = computed(() => {
     const cat = this.selectedCategory();
     if (cat === 'todos') return this.products();
     return this.products().filter(p => p.category === cat);
   });
 
-  // Total en $ARS de los productos agregados
+  // total en pesos de lo seleccionado
   readonly candyTotal = computed(() => {
     return this.selectedItems().reduce((sum, item) => {
       return sum + (item.product.price * item.quantity);
     }, 0);
   });
 
-  // Cantidad total de productos elegidos
+  // cantidad total de productos
   readonly totalItemsCount = computed(() => {
     return this.selectedItems().reduce((sum, item) => sum + item.quantity, 0);
   });

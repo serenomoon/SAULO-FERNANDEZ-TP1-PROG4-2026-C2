@@ -52,7 +52,7 @@ export class LoginComponent {
     }
   }
 
-  // Fast Demo Accounts Helper
+  // usuarios de prueba rapida
   setDemoAccount(type: 'cliente' | 'empleado' | 'admin'): void {
     if (type === 'cliente') {
       this.email.set('ripley@weyland-yutani.com');

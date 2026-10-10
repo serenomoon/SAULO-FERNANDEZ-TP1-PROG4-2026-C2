@@ -2,9 +2,10 @@ import { Injectable, inject, signal, WritableSignal } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { MoviesService } from './movies.service';
 import { CandyService } from './candy.service';
+import { AuthService } from './auth.service';
 import { Movie, AgeRating } from '../models/movie.model';
 import { CandyProduct } from '../models/candy.model';
-import { AuditLog, UserProfile } from '../models/user.model';
+import { AuditLog, UserProfile, UserRole } from '../models/user.model';
 
 const isUUID = (str?: string): boolean => !!str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 
@@ -183,23 +184,23 @@ export class AdminService {
   private supabase = inject(SupabaseService);
   private moviesService = inject(MoviesService);
   private candyService = inject(CandyService);
+  private authService = inject(AuthService);
 
   readonly auditLogs: WritableSignal<AuditLog[]> = signal<AuditLog[]>([]);
   readonly isSeeding: WritableSignal<boolean> = signal<boolean>(false);
   readonly seedStatusMessage: WritableSignal<string | null> = signal<string | null>(null);
 
-  /**
-   * Ejecuta la siembra completa (Seed) de películas, salas y perfiles demo en Supabase
-   */
-  /**
-   * Ejecuta la siembra completa (Seed) de películas, salas, funciones y perfiles demo en Supabase
-   */
+  constructor() {
+    this.loadAuditLogs();
+  }
+
+  // ejecuto la carga inicial de peliculas salas funciones y usuarios demo en supabase
   async seedFullDatabase(): Promise<{ success: boolean; message: string }> {
     this.isSeeding.set(true);
     this.seedStatusMessage.set('INICIANDO SIEMBRA Y DATOS REALES EN SUPABASE...');
 
     try {
-      // 1. Insertar Películas
+      // 1. inserto peliculas
       this.seedStatusMessage.set('1/4 SUBIENDO PELÍCULAS ICÓNICAS A LA BASE DE DATOS...');
       const moviesPayload = SEED_MOVIES.map(m => ({
         id: m.id,
@@ -219,7 +220,7 @@ export class AdminService {
 
       await this.supabase.api.from('movies').upsert(moviesPayload);
 
-      // 2. Insertar Salas (Rooms)
+      // 2. inserto salas
       this.seedStatusMessage.set('2/4 CREANDO SALAS VIP Y PRINCIPALES EN SUPABASE...');
       const roomsPayload = [
         { id: '707ef7e3-3b20-49d7-9cd8-62eb74169d4c', name: 'Sala 1 - Principal (Dolby Atmos)', capacity: 400 },
@@ -227,7 +228,7 @@ export class AdminService {
       ];
       await this.supabase.api.from('rooms').upsert(roomsPayload);
 
-      // 3. Insertar Funciones Reales (Showtimes) para los próximos 7 Días
+      // 3. genero funciones para los proximos dias
       this.seedStatusMessage.set('3/4 GENERANDO HORARIOS Y PROYECCIONES REALES EN DB...');
       const today = new Date();
       const showtimesPayload: any[] = [];
@@ -267,7 +268,7 @@ export class AdminService {
 
       await this.supabase.api.from('showtimes').upsert(showtimesPayload);
 
-      // 4. Insertar Perfiles Demo
+      // 4. inserto perfiles demo
       this.seedStatusMessage.set('4/4 REGISTRANDO CREDENCIALES Y PERFILES...');
       const profilesPayload = SEED_PROFILES.map(p => ({
         id: p.id,
@@ -285,7 +286,7 @@ export class AdminService {
 
       await this.supabase.api.from('profiles').upsert(profilesPayload);
 
-      // Re-fetch películas en servicio local
+      // vuelvo a cargar peliculas en memoria
       await this.moviesService.fetchMovies();
 
       this.logAuditAction('DATABASE_SEED', 'Siembra ejecutada por Administrador desde la consola');
@@ -304,26 +305,87 @@ export class AdminService {
     }
   }
 
-  /**
-   * Registra una acción en la bitácora de auditoría
-   */
-  logAuditAction(action: string, details?: string): void {
-    const newLog: AuditLog = {
+  // traigo la bitacora de auditoria desde supabase
+  async loadAuditLogs(): Promise<void> {
+    try {
+      const { data, error } = await this.supabase.api
+        .from('audit_logs')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && data) {
+        const mappedLogs: AuditLog[] = data.map((item: any) => ({
+          id: item.id,
+          userId: item.user_id || '',
+          userEmail: item.user_email || 'sistema@weyland-yutani.com',
+          userRole: (item.user_role || 'admin') as UserRole,
+          action: item.action,
+          details: item.details || undefined,
+          timestamp: new Date(item.created_at).toLocaleTimeString('es-AR') + ' ' + new Date(item.created_at).toLocaleDateString('es-AR')
+        }));
+        this.auditLogs.set(mappedLogs);
+      }
+    } catch (err) {
+      console.warn('Advertencia al consultar tabla audit_logs:', err);
+    }
+  }
+
+  // guardo una accion en la auditoria
+  async logAuditAction(action: string, details?: string): Promise<void> {
+    const user = this.authService.currentUser();
+    const userId = (user?.id && isUUID(user.id)) ? user.id : null;
+    const userEmail = user?.email || 'weyland@weyland-yutani.com';
+    const userRole = user?.role || 'admin';
+
+    const payload = {
+      user_id: userId,
+      user_email: userEmail,
+      user_role: userRole,
+      action,
+      details: details || null,
+      created_at: new Date().toISOString()
+    };
+
+    try {
+      const { data, error } = await this.supabase.api
+        .from('audit_logs')
+        .insert([payload])
+        .select();
+
+      if (!error && data && data.length > 0) {
+        const row = data[0];
+        const newLog: AuditLog = {
+          id: row.id,
+          userId: row.user_id || '',
+          userEmail: row.user_email,
+          userRole: row.user_role as UserRole,
+          action: row.action,
+          details: row.details || undefined,
+          timestamp: new Date(row.created_at).toLocaleTimeString('es-AR') + ' ' + new Date(row.created_at).toLocaleDateString('es-AR')
+        };
+        this.auditLogs.set([newLog, ...this.auditLogs()]);
+        return;
+      } else if (error) {
+        console.warn('Advertencia Supabase al insertar audit_logs:', error);
+      }
+    } catch (err) {
+      console.warn('Falló guardado de auditoría en Supabase, aplicando fallback local:', err);
+    }
+
+    // fallback local en memoria si falla la bd
+    const fallbackLog: AuditLog = {
       id: 'log-' + Date.now(),
-      userId: 'admin-1',
-      userEmail: 'weyland@weyland-yutani.com',
-      userRole: 'admin',
+      userId: userId || 'admin-1',
+      userEmail,
+      userRole: userRole as UserRole,
       action,
       details,
       timestamp: new Date().toLocaleTimeString('es-AR') + ' ' + new Date().toLocaleDateString('es-AR')
     };
-
-    this.auditLogs.set([newLog, ...this.auditLogs()]);
+    this.auditLogs.set([fallbackLog, ...this.auditLogs()]);
   }
 
-  /**
-   * Guarda o actualiza una película en la base de datos (CRUD)
-   */
+  // guardo o actualizo una pelicula
   async saveMovie(movieData: Partial<Movie>): Promise<boolean> {
     try {
       const id = isUUID(movieData.id) ? movieData.id! : crypto.randomUUID();
@@ -361,7 +423,7 @@ export class AdminService {
         console.warn('Advertencia Supabase al guardar película (se aplica fallback local):', error);
       }
 
-      // Actualización directa en la señal de MoviesService
+      // actualizo directo en el signal de peliculas
       const currentMovies = this.moviesService.movies();
       const existingIdx = currentMovies.findIndex(m => m.id === id);
       if (existingIdx >= 0) {
@@ -372,7 +434,7 @@ export class AdminService {
         this.moviesService.movies.set([newMovie, ...currentMovies]);
       }
 
-      this.logAuditAction('MOVIE_UPDATE', `Película guardada: ${newMovie.title}`);
+      await this.logAuditAction('MOVIE_UPDATE', `Película guardada: ${newMovie.title}`);
       return true;
     } catch (err) {
       console.error('Error al guardar película:', err);
@@ -380,9 +442,7 @@ export class AdminService {
     }
   }
 
-  /**
-   * Guarda o actualiza un producto de Candy Bar en Supabase (CRUD)
-   */
+  // guardo o actualizo un producto del candy bar
   async saveCandyProduct(productData: any): Promise<boolean> {
     try {
       const id = isUUID(productData.id) ? productData.id : crypto.randomUUID();
@@ -415,7 +475,7 @@ export class AdminService {
         console.warn('Advertencia Supabase al guardar Candy Product (se aplica fallback local):', error);
       }
 
-      // Actualización directa en la señal de CandyService
+      // actualizo directo los productos en el servicio
       const currentProducts = this.candyService.products();
       const existingIdx = currentProducts.findIndex(p => p.id === id);
       if (existingIdx >= 0) {
@@ -426,7 +486,7 @@ export class AdminService {
         this.candyService.products.set([newProduct, ...currentProducts]);
       }
 
-      this.logAuditAction('CANDY_UPDATE', `Producto Candy Bar guardado: ${newProduct.name}`);
+      await this.logAuditAction('CANDY_UPDATE', `Producto Candy Bar guardado: ${newProduct.name}`);
       return true;
     } catch (err) {
       console.error('Error al guardar producto de Candy Bar:', err);
@@ -434,10 +494,8 @@ export class AdminService {
     }
   }
 
-  /**
-   * Exporta la bitácora de auditoría a formato CSV (compatible con Excel)
-   */
-  exportAuditLogsToCsv(): void {
+  // exporto la auditoria a csv
+  async exportAuditLogsToCsv(): Promise<void> {
     const logs = this.auditLogs();
     if (logs.length === 0) return;
 
@@ -455,13 +513,11 @@ export class AdminService {
     link.click();
     document.body.removeChild(link);
 
-    this.logAuditAction('REPORT_EXPORT', 'Exportación de bitácora de auditoría a archivo Excel/CSV');
+    await this.logAuditAction('REPORT_EXPORT', 'Exportación de bitácora de auditoría a archivo Excel/CSV');
   }
 
-  /**
-   * Exporta el reporte de ventas e ingresos a formato CSV (Excel)
-   */
-  exportSalesReportToCsv(tickets: any[]): void {
+  // exporto el reporte de ventas a csv
+  async exportSalesReportToCsv(tickets: any[]): Promise<void> {
     if (!tickets || tickets.length === 0) return;
 
     let csvContent = "data:text/csv;charset=utf-8,ID_TICKET,CLIENTE,PELICULA,SALA,BUTACAS,TOTAL_PAGADO,ESTADO,FECHA\n";
@@ -479,6 +535,6 @@ export class AdminService {
     link.click();
     document.body.removeChild(link);
 
-    this.logAuditAction('REPORT_EXPORT', 'Exportación de reporte general de ventas a archivo Excel/CSV');
+    await this.logAuditAction('REPORT_EXPORT', 'Exportación de reporte general de ventas a archivo Excel/CSV');
   }
 }

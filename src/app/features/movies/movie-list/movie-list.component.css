@@ -8,15 +8,13 @@
   width: 100%;
   max-width: 100%;
   margin: 0;
-  padding: 1.5rem 1.75rem 4rem;
+  padding: 1.5rem 0.75rem 4rem;
   color: #d1d5db;
   font-family: 'Share Tech Mono', monospace, sans-serif;
   box-sizing: border-box;
 }
 
-/* ==============================================================================
-   SECTION 1: TOP PROMO CAROUSEL (Estilo Nitehawk Carousel Loop Infinito)
-   ============================================================================== */
+/* seccion 1: carousel de promos top */
 .promo-carousel-wrapper {
   width: 100%;
   overflow: hidden;
@@ -124,9 +122,7 @@
   text-overflow: ellipsis;
 }
 
-/* ==============================================================================
-   SECTION 2: DATE SELECTOR TAB BAR (Estilo Nitehawk Tab Bar)
-   ============================================================================== */
+/* seccion 2: selector de fechas */
 .date-bar-nitehawk {
   width: 100%;
   margin-bottom: 1.5rem;
@@ -263,9 +259,7 @@
   pointer-events: none;
 }
 
-/* ==============================================================================
-   SECTION 3: CONTROL CONSOLE (MU-TH-UR 6000 CRT Style)
-   ============================================================================== */
+/* seccion 3: consola de control */
 .control-console {
   display: flex;
   flex-wrap: wrap;
@@ -346,9 +340,7 @@
   font-weight: bold;
 }
 
-/* ==============================================================================
-   SECTION 4: 2-COLUMN MOVIE GRID (Exact Nitehawk 2-Col Layout + CRT Lines)
-   ============================================================================== */
+/* seccion 4: grilla de peliculas */
 .movies-grid-2col {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -372,7 +364,7 @@
   transform: translateY(-3px);
 }
 
-/* Big Wide Image Banner Container */
+/* contenedor de banner */
 .movie-banner-wrapper {
   position: relative;
   width: 100%;
@@ -396,7 +388,7 @@
   filter: saturate(1.15) contrast(1.2);
 }
 
-/* Rayas CRT CRT Screen Overlay estilo Alien (1979) */
+/* rayas crt estilo alien */
 .crt-banner-lines {
   position: absolute;
   top: 0;
@@ -421,7 +413,7 @@
   z-index: 1;
 }
 
-/* Title Overlay at Top Left of Image (Nitehawk Style + Green CRT Glow) */
+/* titulo overlay arriba de la imagen */
 .banner-movie-title {
   position: absolute;
   top: 0.85rem;
@@ -465,7 +457,7 @@
   color: #94a3b8;
 }
 
-/* Showtimes Row Underneath Image (Verde Nostromo CRT Buttons) */
+/* botones de horarios y funciones */
 .movie-showtimes-bar {
   display: flex;
   align-items: center;
@@ -606,7 +598,7 @@
   box-shadow: none;
 }
 
-/* States */
+/* estados */
 .empty-state {
   text-align: center;
   padding: 4rem 1rem;
@@ -639,9 +631,7 @@
   }
 }
 
-/* ==============================================================================
-   CALENDAR MODAL CUSTOM CINE VIP (Terminal Nitehawk Theme)
-   ============================================================================== */
+/* modal de calendario custom */
 .calendar-modal-overlay {
   position: fixed;
   top: 0;

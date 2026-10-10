@@ -36,8 +36,7 @@
   transform: translateX(-4px);
 }
 
-/* Layout Principal */
-/* Layout Principal */
+/* layout principal */
 .movie-detail-layout {
   display: grid;
   grid-template-columns: 380px 1fr;
@@ -45,7 +44,7 @@
   align-items: start;
 }
 
-/* Poster Section */
+/* poster section */
 .poster-section {
   position: sticky;
   top: 2rem;
@@ -132,7 +131,7 @@
   border-color: var(--terminal-red);
 }
 
-/* Panel de Información Telegráfica */
+/* panel de informacion */
 .info-section {
   display: flex;
   flex-direction: column;
@@ -235,7 +234,7 @@
   color: var(--terminal-green);
 }
 
-/* Consola de Funciones */
+/* consola de funciones */
 .showtimes-console {
   background: var(--industrial-panel);
   border: 1px solid var(--industrial-border);
@@ -307,13 +306,27 @@
 .showtime-header {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   margin-bottom: 0.5rem;
+}
+
+.st-time-box {
+  display: flex;
+  flex-direction: column;
 }
 
 .st-time {
   font-size: 1rem;
   font-weight: bold;
   color: var(--terminal-green);
+}
+
+.st-date-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.72rem;
+  color: #00f0ff;
+  margin-top: 0.15rem;
+  font-weight: normal;
 }
 
 .st-price {
@@ -376,3 +389,233 @@
     margin: 0 auto;
   }
 }
+
+/* badge clickable */
+.meta-badge.rating-clickable {
+  cursor: pointer;
+  border-color: var(--terminal-amber);
+  transition: all 0.2s ease;
+}
+
+.meta-badge.rating-clickable:hover {
+  background: rgba(255, 170, 0, 0.15);
+  box-shadow: 0 0 12px rgba(255, 170, 0, 0.4);
+  transform: translateY(-1px);
+}
+
+/* modal de resenas de la comunidad */
+.reviews-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.reviews-modal-card {
+  background: var(--industrial-panel, #0f172a);
+  border: 1px solid var(--terminal-amber, #ffaa00);
+  box-shadow: 0 0 25px rgba(255, 170, 0, 0.25), inset 0 0 15px rgba(0, 0, 0, 0.9);
+  width: 100%;
+  max-width: 650px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalFadeIn 0.25s ease-out;
+}
+
+@keyframes modalFadeIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--industrial-border, #1e293b);
+  background: #080a0c;
+}
+
+.modal-tag {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--terminal-amber, #ffaa00);
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.modal-movie-title {
+  font-family: 'VT323', monospace;
+  font-size: 2rem;
+  color: var(--terminal-green, #00ff66);
+  margin: 0.25rem 0 0 0;
+  text-shadow: 0 0 8px rgba(0, 255, 102, 0.4);
+}
+
+.btn-close-modal {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.btn-close-modal:hover {
+  color: var(--terminal-red, #ff3333);
+}
+
+.modal-body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.community-score-summary {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  background: #080a0c;
+  border: 1px solid #1e293b;
+  padding: 1rem 1.25rem;
+}
+
+.score-big {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.score-big .num {
+  font-family: 'VT323', monospace;
+  font-size: 3rem;
+  color: var(--terminal-amber, #ffaa00);
+  line-height: 1;
+}
+
+.score-big .max {
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.stars-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.star-filled {
+  color: #f59e0b;
+}
+
+.total-reviews-count {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+.reviews-scroll-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+
+.reviews-scroll-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.reviews-scroll-list::-webkit-scrollbar-thumb {
+  background: var(--industrial-border, #1e293b);
+  border-radius: 3px;
+}
+
+.user-review-card {
+  background: #080a0c;
+  border: 1px solid #1e293b;
+  border-left: 3px solid var(--terminal-amber, #ffaa00);
+  padding: 1rem;
+}
+
+.rev-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--terminal-green, #00ff66);
+  font-size: 0.85rem;
+  font-weight: bold;
+}
+
+.user-avatar {
+  font-size: 1.1rem;
+  color: #64748b;
+}
+
+.rev-rating {
+  font-size: 0.8rem;
+}
+
+.rating-val {
+  color: var(--terminal-amber, #ffaa00);
+  font-weight: bold;
+  margin-left: 0.35rem;
+}
+
+.rev-comment {
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  margin: 0 0 0.5rem 0;
+  font-style: italic;
+}
+
+.rev-footer {
+  font-size: 0.72rem;
+  color: #64748b;
+  text-align: right;
+}
+
+.modal-footer {
+  padding: 1rem 1.5rem;
+  background: #080a0c;
+  border-top: 1px solid var(--industrial-border, #1e293b);
+  text-align: right;
+}
+
+.btn-close-reviews {
+  background: var(--industrial-panel, #0f172a);
+  border: 1px solid var(--industrial-border, #1e293b);
+  color: #94a3b8;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.85rem;
+  padding: 0.5rem 1.25rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-close-reviews:hover {
+  border-color: var(--terminal-green, #00ff66);
+  color: var(--terminal-green, #00ff66);
+}
+

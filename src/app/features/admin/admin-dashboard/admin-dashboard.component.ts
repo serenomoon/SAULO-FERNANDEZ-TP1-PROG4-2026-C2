@@ -32,7 +32,7 @@ export class AdminDashboardComponent implements OnInit {
   readonly isEditingMovie: WritableSignal<boolean> = signal<boolean>(false);
   readonly isEditingCandy: WritableSignal<boolean> = signal<boolean>(false);
 
-  // Candy Form State
+  // estado del formulario candy
   readonly editingCandy: WritableSignal<Partial<CandyProduct>> = signal<Partial<CandyProduct>>({
     name: '',
     description: '',
@@ -43,7 +43,7 @@ export class AdminDashboardComponent implements OnInit {
     pointsCost: 400
   });
 
-  // Movie Form State
+  // estado del formulario pelicula
   readonly editingMovie: WritableSignal<Partial<Movie>> = signal<Partial<Movie>>({
     title: '',
     synopsis: '',
@@ -136,17 +136,22 @@ export class AdminDashboardComponent implements OnInit {
     return this.ticketsService.tickets().filter(t => t.status === 'used').length;
   }
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
+    await this.authService.ensureInitialized();
     const role = this.authService.currentUser()?.role;
     if (role === 'empleado') {
       this.activeTab.set('validator');
     } else {
       this.activeTab.set('movies');
     }
+    this.adminService.loadAuditLogs();
   }
 
   setTab(tab: 'movies' | 'candy' | 'validator' | 'reports' | 'seed' | 'audit'): void {
     this.activeTab.set(tab);
+    if (tab === 'audit') {
+      this.adminService.loadAuditLogs();
+    }
   }
 
   openNewCandyModal(): void {

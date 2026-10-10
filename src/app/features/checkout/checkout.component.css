@@ -38,7 +38,7 @@
   font-size: 0.95rem;
 }
 
-/* Layout Formulario y Resumen */
+/* layout formulario y resumen */
 .checkout-layout {
   display: grid;
   grid-template-columns: 1fr;
@@ -51,7 +51,7 @@
   }
 }
 
-/* Header Terminal */
+/* header terminal */
 .terminal-header {
   position: relative;
   background: var(--industrial-panel);
@@ -111,7 +111,7 @@
   font-size: 0.9rem;
 }
 
-/* Tarjetas de Formulario */
+/* tarjetas de formulario */
 .form-card {
   background: var(--industrial-panel);
   border: 1px solid var(--industrial-border);
@@ -180,7 +180,7 @@
   margin-top: 0.4rem;
 }
 
-/* Cupones */
+/* cupones */
 .coupon-input-group {
   display: flex;
   gap: 0.75rem;
@@ -222,7 +222,7 @@
   font-family: 'Share Tech Mono', monospace;
 }
 
-/* Opciones de Pago */
+/* opciones de pago */
 .guest-notice-box {
   display: flex;
   align-items: center;
@@ -292,7 +292,7 @@
   font-size: 0.8rem;
 }
 
-/* Card Resumen Deracha */
+/* card resumen derecha */
 .summary-card {
   position: relative;
   background: var(--industrial-panel);
@@ -426,7 +426,7 @@
   cursor: not-allowed;
 }
 
-/* VISTA 2: Ticket Confirmado */
+/* ticket confirmado */
 .ticket-result-layout {
   max-width: 900px;
   margin: 0 auto;

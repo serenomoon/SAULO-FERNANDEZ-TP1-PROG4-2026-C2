@@ -3,7 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
 export const adminGuard: CanActivateFn = async () => {
-  // En SSR (Node.js backend) permitimos la carga para evitar que el servidor renderice el HTML de login
+  // en ssr dejamos pasar para que el servidor no renderice el login de entrada
   if (typeof window === 'undefined') {
     return true;
   }

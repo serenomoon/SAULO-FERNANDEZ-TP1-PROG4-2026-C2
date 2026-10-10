@@ -8,13 +8,13 @@
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 1.5rem 1.5rem 3rem;
+  padding: 1.5rem 0.75rem 3rem;
   color: #d1d5db;
   font-family: 'Share Tech Mono', monospace, sans-serif;
   box-sizing: border-box;
 }
 
-/* Header Terminal */
+/* header terminal */
 .terminal-header {
   position: relative;
   width: 100%;
@@ -64,7 +64,7 @@
   margin: 0;
 }
 
-/* Control Console */
+/* consola de control */
 .control-console {
   background: var(--industrial-panel);
   border: 1px solid var(--industrial-border);
@@ -100,11 +100,11 @@
   box-shadow: inset 0 0 8px rgba(0, 255, 102, 0.2);
 }
 
-/* Grilla de Snacks */
 .candy-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
   gap: 1.5rem;
+  justify-content: center;
 }
 
 .candy-card {
@@ -209,7 +209,7 @@
   padding: 0.15rem 0.45rem;
 }
 
-/* Selector de Cantidad */
+/* selector de cantidad */
 .quantity-controls {
   display: flex;
   align-items: center;
@@ -244,7 +244,7 @@
   font-weight: bold;
 }
 
-/* Panel Inferior */
+/* panel inferior */
 .order-summary-panel {
   position: fixed;
   bottom: 0;
@@ -308,4 +308,115 @@
   .summary-checkout {
     justify-content: space-between;
   }
+}
+
+/* modal de elecciones */
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(5px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal-card {
+  position: relative;
+  background: #080a0c;
+  border: 1px solid var(--terminal-green);
+  width: 100%;
+  max-width: 600px;
+  padding: 2rem;
+  box-shadow: 0 0 30px rgba(0, 255, 102, 0.2);
+}
+
+.modal-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1.3rem;
+  color: var(--terminal-green);
+  margin: 0 0 0.3rem 0;
+}
+
+.modal-subtitle {
+  font-size: 0.9rem;
+  color: #9ca3af;
+  margin: 0 0 1.5rem 0;
+}
+
+.choice-modal-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.2rem;
+}
+
+@media (min-width: 640px) {
+  .choice-modal-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: #0d1114;
+  border: 1px solid var(--industrial-border);
+  padding: 1.5rem;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.choice-card:hover {
+  transform: translateY(-3px);
+}
+
+.btn-standalone-candy:hover {
+  border-color: var(--terminal-amber);
+  box-shadow: 0 0 15px rgba(255, 170, 0, 0.25);
+}
+
+.btn-associate-movie:hover {
+  border-color: #00f0ff;
+  box-shadow: 0 0 15px rgba(0, 240, 255, 0.25);
+}
+
+.choice-icon {
+  font-size: 2.2rem;
+  margin-bottom: 0.8rem;
+}
+
+.choice-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.95rem;
+  font-weight: bold;
+  color: #ffffff;
+  margin-bottom: 0.4rem;
+}
+
+.choice-desc {
+  font-size: 0.78rem;
+  color: #9ca3af;
+  line-height: 1.35;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+}
+
+.btn-cancel {
+  background: transparent;
+  border: 1px solid #4b5563;
+  color: #9ca3af;
+  font-family: 'Share Tech Mono', monospace;
+  padding: 0.6rem 1.2rem;
+  cursor: pointer;
 }

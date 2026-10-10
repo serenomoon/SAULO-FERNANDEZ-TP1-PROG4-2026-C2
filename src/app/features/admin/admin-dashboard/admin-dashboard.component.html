@@ -6,55 +6,65 @@
     subMessage="SINCRONIZANDO TABLAS DE PELÍCULAS Y CUENTAS EN SUPABASE DB">
   </app-loading-spinner>
 
-  <!-- Header Consola de Administración -->
+<div class="cine-container">
+  <app-loading-spinner 
+    *ngIf="adminService.isSeeding()" 
+    [fullScreen]="true" 
+    message="INICIANDO SIEMBRA DE BASE DE DATOS Y DATOS DEMO..." 
+    subMessage="SINCRONIZANDO TABLAS DE PELÍCULAS Y CUENTAS EN SUPABASE DB">
+  </app-loading-spinner>
+
+  <!-- header consola de administracion -->
   <header class="terminal-header">
     <div class="crt-screen-overlay"></div>
     <div class="header-top-bar">
       <span class="corp-tag">[ WEYLAND-YUTANI CORP ]</span>
-      <span class="system-id">ADMIN_CONSOLE // SYSTEM_COMMAND_NODE</span>
-      <span class="status-indicator"><span class="blink-dot"></span>ROOT_ACCESS</span>
+      <span class="system-id">{{ authService.isAdmin() ? 'ADMIN_CONSOLE // SYSTEM_COMMAND_NODE' : 'STAFF_NODE // ACCESO OPERATIVO' }}</span>
+      <span class="status-indicator"><span class="blink-dot"></span>{{ authService.isAdmin() ? 'ROOT_ACCESS' : 'STAFF_ACCESS' }}</span>
     </div>
 
     <div class="header-title-row">
       <div>
-        <h1 class="terminal-title">> CONSOLA DE ADMINISTRACIÓN DE CINE VIP</h1>
-        <p class="terminal-subtitle">GESTIÓN INTEGRAL DE PELÍCULAS, BASE DE DATOS Y BITÁCORA DE AUDITORÍA</p>
+        <h1 class="terminal-title" *ngIf="authService.isAdmin()">> CONSOLA DE ADMINISTRACIÓN DE CINE VIP</h1>
+        <h1 class="terminal-title" *ngIf="!authService.isAdmin()">> TERMINAL DE CONTROL Y VALIDACIÓN QR</h1>
+        <p class="terminal-subtitle" *ngIf="authService.isAdmin()">GESTIÓN INTEGRAL DE PELÍCULAS, BASE DE DATOS Y BITÁCORA DE AUDITORÍA</p>
+        <p class="terminal-subtitle" *ngIf="!authService.isAdmin()">VERIFICACIÓN EN TIEMPO REAL DE CÓDIGOS QR, ACCESO A SALAS Y ENTREGAS DE CANDY (RN-10)</p>
       </div>
 
-      <button class="btn-seed-header" (click)="runDatabaseSeed()" [disabled]="adminService.isSeeding()">
+      <button *ngIf="authService.isAdmin()" class="btn-seed-header" (click)="runDatabaseSeed()" [disabled]="adminService.isSeeding()">
         <i class="fas fa-database me-2"></i> [ EJECUTAR SEED COMPLETO DB ]
       </button>
     </div>
   </header>
 
-  <!-- Banner de Notificación -->
+  <!-- banner de notificacion -->
   <div *ngIf="message()" class="notification-banner">
     <i class="fas fa-info-circle me-2"></i> {{ message() }}
   </div>
 
-  <!-- Pestañas de Consola -->
+  <!-- pestanas de consola -->
   <nav class="admin-tabs">
     <button class="tab-btn" [class.active]="activeTab() === 'validator'" (click)="setTab('validator')">
       <i class="fas fa-qrcode me-2"></i> VALIDADOR DE ENTRADAS & QR (RN-10)
     </button>
-    <button class="tab-btn" [class.active]="activeTab() === 'reports'" (click)="setTab('reports')">
+    <button *ngIf="authService.isAdmin()" class="tab-btn" [class.active]="activeTab() === 'reports'" (click)="setTab('reports')">
       <i class="fas fa-chart-line me-2"></i> REPORTES & EXPORTACIÓN (PDF/EXCEL)
     </button>
-    <button class="tab-btn" [class.active]="activeTab() === 'movies'" (click)="setTab('movies')">
+    <button *ngIf="authService.isAdmin()" class="tab-btn" [class.active]="activeTab() === 'movies'" (click)="setTab('movies')">
       <i class="fas fa-film me-2"></i> GESTIÓN DE PELÍCULAS ({{ moviesService.movies().length }})
     </button>
-    <button class="tab-btn" [class.active]="activeTab() === 'candy'" (click)="setTab('candy')">
+    <button *ngIf="authService.isAdmin()" class="tab-btn" [class.active]="activeTab() === 'candy'" (click)="setTab('candy')">
       <i class="fas fa-store me-2"></i> CANDY BAR & PRODUCTOS ({{ candyService.products().length }})
     </button>
-    <button class="tab-btn" [class.active]="activeTab() === 'seed'" (click)="setTab('seed')">
+    <button *ngIf="authService.isAdmin()" class="tab-btn" [class.active]="activeTab() === 'seed'" (click)="setTab('seed')">
       <i class="fas fa-server me-2"></i> SEMILLA & SUPABASE SYNC
     </button>
-    <button class="tab-btn" [class.active]="activeTab() === 'audit'" (click)="setTab('audit')">
+    <button *ngIf="authService.isAdmin()" class="tab-btn" [class.active]="activeTab() === 'audit'" (click)="setTab('audit')">
       <i class="fas fa-history me-2"></i> BITÁCORA DE AUDITORÍA ({{ adminService.auditLogs().length }})
     </button>
   </nav>
 
-  <!-- PESTAÑA: GESTIÓN DE CANDY BAR -->
+  <!-- pestana: gestion de candy bar -->
   <main *ngIf="activeTab() === 'candy'" class="tab-content">
     <div class="actions-bar">
       <span class="bar-title">> LISTADO DE PRODUCTOS Y COMBOS DE CANDY BAR:</span>
@@ -98,12 +108,12 @@
     </div>
   </main>
 
-  <!-- PESTAÑA: REPORTES Y EXPORTACIÓN PDF / EXCEL -->
+  <!-- pestana: reportes y exportacion -->
   <main *ngIf="activeTab() === 'reports'" class="tab-content">
     <div class="reports-dashboard">
       <h2 class="seed-title">> CENTRO DE CONTROL DE METRICAS Y REPORTES DE OPERACIÓN</h2>
 
-      <!-- Grilla de Tarjetas de Métricas -->
+      <!-- grilla de tarjetas de metricas -->
       <div class="metrics-grid">
         <div class="metric-card">
           <span class="metric-lbl"><i class="fas fa-dollar-sign me-1"></i> RECAUDACIÓN TOTAL</span>
@@ -130,7 +140,7 @@
         </div>
       </div>
 
-      <!-- Acciones de Exportación PDF / Excel -->
+      <!-- acciones de exportacion -->
       <div class="export-actions-card">
         <h3 class="export-title">> ACCIONES DE EXPORTACIÓN Y GENERACIÓN DE INFORMES</h3>
         <div class="export-buttons-flex">
@@ -145,12 +155,12 @@
     </div>
   </main>
 
-  <!-- PESTAÑA: VALIDADOR DE ENTRADAS QR -->
+  <!-- pestana: validador de entradas qr -->
   <main *ngIf="activeTab() === 'validator'" class="tab-content">
     <app-qr-validator></app-qr-validator>
   </main>
 
-  <!-- PESTAÑA 1: GESTIÓN DE PELÍCULAS -->
+  <!-- pestana: gestion de peliculas -->
   <main *ngIf="activeTab() === 'movies'" class="tab-content">
     <div class="actions-bar">
       <span class="bar-title">> LISTADO DE CATÁLOGO ACTIVO:</span>
@@ -201,7 +211,7 @@
     </div>
   </main>
 
-  <!-- PESTAÑA 2: SEMILLA & SUPABASE SYNC -->
+  <!-- pestana: semilla y supabase sync -->
   <main *ngIf="activeTab() === 'seed'" class="tab-content">
     <div class="seed-card">
       <h2 class="seed-title">> SINCRONIZACIÓN AUTOMÁTICA DE BASE DE DATOS (SUPABASE)</h2>
@@ -225,7 +235,7 @@
     </div>
   </main>
 
-  <!-- PESTAÑA 3: BITÁCORA DE AUDITORÍA -->
+  <!-- pestana: bitacora de auditoria -->
   <main *ngIf="activeTab() === 'audit'" class="tab-content">
     <div class="audit-card">
       <div class="actions-bar mb-3">
@@ -252,7 +262,7 @@
     </div>
   </main>
 
-  <!-- MODAL EDITAR / AGREGAR PELÍCULA -->
+  <!-- modal editar o agregar pelicula -->
   <div *ngIf="isEditingMovie()" class="modal-backdrop" (click)="closeMovieModal()">
     <div class="modal-card" (click)="$event.stopPropagation()">
       <div class="card-bracket top-l">+</div>
@@ -329,7 +339,12 @@
         </div>
         <div class="form-group">
           <label class="form-label">[CLASIFICACIÓN EDAD (RN-01)]:</label>
-          <input type="number" class="terminal-input" [(ngModel)]="editingMovie().ageRating" />
+          <select class="terminal-input" [(ngModel)]="editingMovie().ageRating">
+            <option [ngValue]="0">ATP (Apta Todo Público)</option>
+            <option [ngValue]="13">+13 (Mayores de 13 años)</option>
+            <option [ngValue]="16">+16 (Mayores de 16 años)</option>
+            <option [ngValue]="18">+18 (Mayores de 18 años)</option>
+          </select>
         </div>
       </div>
 
@@ -353,7 +368,7 @@
     </div>
   </div>
 
-  <!-- MODAL EDITAR / AGREGAR PRODUCTO CANDY BAR -->
+  <!-- modal editar o agregar producto candy bar -->
   <div *ngIf="isEditingCandy()" class="modal-backdrop" (click)="closeCandyModal()">
     <div class="modal-card" (click)="$event.stopPropagation()">
       <div class="card-bracket top-l">+</div>

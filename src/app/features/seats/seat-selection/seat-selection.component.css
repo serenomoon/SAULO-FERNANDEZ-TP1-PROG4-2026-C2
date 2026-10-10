@@ -36,7 +36,7 @@
   transform: translateX(-4px);
 }
 
-/* Header Terminal */
+/* header terminal */
 .terminal-header {
   position: relative;
   width: 100%;
@@ -109,7 +109,7 @@
   margin: 0;
 }
 
-/* Leyenda de Butacas */
+/* leyenda de butacas */
 .legend-panel {
   display: flex;
   flex-wrap: wrap;
@@ -170,7 +170,7 @@
   color: var(--terminal-amber);
 }
 
-/* Pantalla Curva */
+/* pantalla curva */
 .screen-wrapper {
   text-align: center;
   margin-bottom: 2.5rem;
@@ -192,14 +192,53 @@
   letter-spacing: 0.15em;
 }
 
-/* Grilla de Butacas */
+/* grilla de butacas con scroll horizontal touch */
+.seat-matrix-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x !important;
+  margin-bottom: 2rem;
+  padding: 0.5rem 0;
+  box-sizing: border-box;
+}
+
+.seat-matrix-wrapper::-webkit-scrollbar {
+  height: 8px;
+}
+
+.seat-matrix-wrapper::-webkit-scrollbar-track {
+  background: #080a0c;
+  border: 1px solid var(--industrial-border);
+}
+
+.seat-matrix-wrapper::-webkit-scrollbar-thumb {
+  background: var(--terminal-green);
+  border-radius: 4px;
+}
+
 .seat-map-grid {
-  display: flex;
+  display: inline-flex;
   flex-direction: column;
   gap: 0.5rem;
-  align-items: center;
-  overflow-x: auto;
-  padding-bottom: 1rem;
+  align-items: flex-start;
+  min-width: max-content;
+  padding: 0 1rem 1rem 1rem;
+  box-sizing: border-box;
+}
+
+@media (min-width: 1200px) {
+  .seat-matrix-wrapper {
+    display: flex;
+    justify-content: center;
+  }
+
+  .seat-map-grid {
+    align-items: center;
+    min-width: auto;
+  }
 }
 
 .seat-row-container {
@@ -297,7 +336,7 @@
   opacity: 0.4;
 }
 
-/* Panel Inferior de Orden y Checkout */
+/* panel inferior de orden y checkout */
 .order-summary-panel {
   position: fixed;
   bottom: 0;

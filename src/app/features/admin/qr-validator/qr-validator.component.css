@@ -31,7 +31,7 @@
   margin: 0;
 }
 
-/* Scanner Input Section */
+/* seccion de buscador */
 .scanner-section {
   background: #080a0c;
   border: 1px solid var(--industrial-border);
@@ -116,7 +116,7 @@
   color: var(--terminal-green);
 }
 
-/* Scanner Animation */
+/* animacion de escaner */
 .scanner-laser-box {
   position: relative;
   height: 140px;
@@ -159,7 +159,7 @@
   animation: pulse 1s infinite;
 }
 
-/* Result Toasts */
+/* toasts de resultado */
 .result-toast {
   padding: 1rem 1.2rem;
   margin-bottom: 1.5rem;
@@ -179,7 +179,7 @@
   color: var(--terminal-red);
 }
 
-/* Ticket Result Card */
+/* card de resultado */
 .ticket-result-card {
   position: relative;
   background: #080a0c;
@@ -242,7 +242,7 @@
   color: var(--terminal-amber);
 }
 
-/* Info Grid */
+/* grilla de informacion */
 .ticket-info-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -279,7 +279,7 @@
 .text-amber { color: var(--terminal-amber) !important; }
 .text-green { color: var(--terminal-green) !important; }
 
-/* Candy Bar Section */
+/* seccion candy bar */
 .candy-section {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--industrial-border);
@@ -318,7 +318,7 @@
   font-size: 0.85rem;
 }
 
-/* Warnings & Action Footer */
+/* advertencias y footer */
 .warning-alert-used {
   display: flex;
   align-items: center;

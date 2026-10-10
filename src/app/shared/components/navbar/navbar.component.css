@@ -2,7 +2,7 @@
   display: block;
 }
 
-/* Header Móvil Superior (pantallas < 992px) */
+/* header movil superior */
 .mobile-header-bar {
   display: none;
   position: fixed;
@@ -48,7 +48,7 @@
   box-shadow: 0 0 10px rgba(0, 168, 255, 0.4);
 }
 
-/* Sidebar Navigation (Menu Lateral Izquierdo - Estilo Nitehawk Cinema) */
+/* sidebar navigation */
 .sidebar-nav {
   width: 100%;
   min-height: 100vh;
@@ -62,7 +62,7 @@
   box-sizing: border-box;
 }
 
-/* Línea Láser Animada Superior */
+/* linea laser animada superior */
 .laser-scanner-line {
   position: absolute;
   top: 0;
@@ -96,7 +96,7 @@
   gap: 1rem;
 }
 
-/* Logo & Branding Top Section */
+/* logo y branding top section */
 .sidebar-top {
   display: flex;
   flex-direction: column;
@@ -152,7 +152,7 @@
   letter-spacing: 0.08em;
 }
 
-/* Location Badge Nitehawk Style */
+/* location badge */
 .location-badge {
   display: flex;
   align-items: center;
@@ -168,7 +168,7 @@
   justify-content: center;
 }
 
-/* Sidebar Menu Section */
+/* sidebar menu section */
 .sidebar-menu {
   display: flex;
   flex-direction: column;
@@ -230,7 +230,7 @@
   font-weight: 800;
 }
 
-/* Badge especial Admin */
+/* badge especial admin */
 .nav-item.admin-badge {
   color: #ffaa00;
   border-color: rgba(255, 170, 0, 0.3);
@@ -244,7 +244,7 @@
   box-shadow: 0 0 12px rgba(255, 170, 0, 0.4);
 }
 
-/* Botón Logout */
+/* boton logout */
 .btn-logout {
   cursor: pointer;
   color: #f87171;
@@ -257,7 +257,7 @@
   border-color: #ef4444;
 }
 
-/* Telemetría & Footer Bottom */
+/* telemetria y footer bottom */
 .sidebar-footer {
   display: flex;
   flex-direction: column;
@@ -321,7 +321,7 @@
   }
 }
 
-/* Responsivo para móviles y tablets (< 992px) */
+/* responsivo para moviles y tablets */
 @media (max-width: 991px) {
   .mobile-header-bar {
     display: flex;

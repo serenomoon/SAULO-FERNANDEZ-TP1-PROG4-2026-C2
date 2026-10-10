@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { CandyService } from '../../../core/services/candy.service';
@@ -20,6 +20,9 @@ export class CandyBarCatalogComponent {
 
   readonly fallbackImage = 'https://images.unsplash.com/photo-1585647347384-2593bc35786b?w=600&auto=format&fit=crop';
 
+  readonly showChoiceModal = signal<boolean>(false);
+  readonly notificationMsg = signal<string | null>(null);
+
   setCategory(category: string): void {
     this.candyService.selectedCategory.set(category);
   }
@@ -37,8 +40,33 @@ export class CandyBarCatalogComponent {
   }
 
   proceedToCheckout(): void {
+    const hasCandy = this.candyService.selectedItems().length > 0;
+    const hasSeats = this.seatsService.selectedSeats().length > 0;
     const showtimeId = this.route.snapshot.queryParams['showtimeId'] || this.seatsService.showtimeId();
-    this.router.navigate(['/checkout'], { queryParams: { showtimeId } });
+
+    if (!hasCandy && !hasSeats) {
+      this.notificationMsg.set('POR FAVOR SELECCIONÁ AL MENOS UN PRODUCTO DE CANDY BAR O UNA FUNCIÓN EN CARTELERA.');
+      setTimeout(() => this.notificationMsg.set(null), 3500);
+      return;
+    }
+
+    // si tiene golosinas pero no eligio funcion ni entradas
+    if (hasCandy && !hasSeats && !showtimeId) {
+      this.showChoiceModal.set(true);
+      return;
+    }
+
+    this.router.navigate(['/checkout'], { queryParams: { showtimeId: showtimeId || null } });
+  }
+
+  buyStandaloneCandy(): void {
+    this.showChoiceModal.set(false);
+    this.router.navigate(['/checkout']);
+  }
+
+  associateWithMovie(): void {
+    this.showChoiceModal.set(false);
+    this.router.navigate(['/movies']);
   }
 
   onImageError(event: Event): void {

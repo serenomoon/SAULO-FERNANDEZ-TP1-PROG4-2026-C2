@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink, Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { SeatsService } from '../../../core/services/seats.service';
 import { ShowtimesService } from '../../../core/services/showtimes.service';
 import { MoviesService, slugify } from '../../../core/services/movies.service';
@@ -11,7 +11,7 @@ import { Seat } from '../../../core/models/seat.model';
 @Component({
   selector: 'app-seat-selection',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule],
   templateUrl: './seat-selection.component.html',
   styleUrl: './seat-selection.component.css'
 })
@@ -29,7 +29,7 @@ export class SeatSelectionComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     const showtimeId = this.route.snapshot.paramMap.get('showtimeId');
     if (showtimeId) {
-      // Extrae movieId si el ID del showtime sigue la convención showtime-{movieId}-{idx}
+      // extrae movieid si el id de la funcion viene con el formato showtime-movieid-idx
       const parts = showtimeId.split('-');
       const movieId = parts.length >= 2 ? parts.slice(1, -1).join('-') : showtimeId;
 
@@ -62,7 +62,7 @@ export class SeatSelectionComponent implements OnInit {
 
   proceedToCandyOrCheckout(): void {
     if (this.seatsService.ticketCount() === 0) return;
-    // Navega al flujo de Candy Bar / Checkout pasando la función
+    // va para el candy o checkout pasando la funcion
     const stId = this.seatsService.showtimeId();
     this.router.navigate(['/candy-bar'], { queryParams: { showtimeId: stId } });
   }
@@ -85,7 +85,7 @@ export class SeatSelectionComponent implements OnInit {
 
   isSeatVisibleInTrapezoid(row: string, seatNumber: number): boolean {
     const rIndex = row.charCodeAt(0) - 'A'.charCodeAt(0);
-    // Filas A, B, C se reducen en las alas exteriores para formar la curvatura trapezoidal de anfiteatro
+    // las filas a, b y c se achican en los bordes para hacer la forma curva de anfiteatro
     if (rIndex === 0) {
       if (seatNumber < 4 || seatNumber > 25) return false;
     } else if (rIndex === 1) {

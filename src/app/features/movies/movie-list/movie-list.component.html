@@ -1,9 +1,9 @@
 <div class="cine-container">
 
-  <!-- SECTION 1: TOP PROMO CAROUSEL (Estilo Nitehawk Carousel Loop Infinito Unfiltered) -->
+  <!-- seccion 1: carousel de promos -->
   <section class="promo-carousel-wrapper" *ngIf="moviesService.movies().length > 0">
     <div class="promo-carousel-track">
-      <!-- Primer Set -->
+      <!-- primer set -->
       <div *ngFor="let movie of moviesService.movies(); let idx = index" class="promo-card-item"
         [style.backgroundImage]="'url(' + movie.posterUrl + ')'" [routerLink]="['/movies', getMovieSlug(movie.title)]">
         <div class="promo-card-overlay"></div>
@@ -16,7 +16,7 @@
         </div>
       </div>
 
-      <!-- Segundo Set para Loop Infinito Continuo -->
+      <!-- segundo set para loop infinito -->
       <div *ngFor="let movie of moviesService.movies(); let idx = index" class="promo-card-item"
         [style.backgroundImage]="'url(' + movie.posterUrl + ')'" [routerLink]="['/movies', getMovieSlug(movie.title)]">
         <div class="promo-card-overlay"></div>
@@ -31,7 +31,7 @@
     </div>
   </section>
 
-  <!-- SECTION 2: DATE SELECTOR TAB BAR (Estilo Nitehawk Tab Bar) -->
+  <!-- seccion 2: selector de fechas -->
   <section class="date-bar-nitehawk">
     <div class="date-tabs-container">
       <button class="date-nav-btn date-nav-prev" (click)="prevDateTabs()" [disabled]="dateOffsetStart() === 0" title="Días anteriores">
@@ -56,7 +56,7 @@
     </div>
   </section>
 
-  <!-- SECTION 3: CONTROL CONSOLE (Terminal MU-TH-UR 6000 / Buscador y Filtros) -->
+  <!-- seccion 3: buscador y filtros -->
   <section class="control-console">
     <div class="search-box">
       <span class="prompt-symbol">>INPUT_SEARCH:</span>
@@ -76,31 +76,31 @@
     </div>
   </section>
 
-  <!-- Estado de Carga CRT -->
+  <!-- estado de carga crt -->
   <app-loading-spinner *ngIf="moviesService.isLoading()" message="CONECTANDO A BASE DE DATOS MU-TH-UR 6000..."
     subMessage="CINE VIP // NOSTROMO ONLINE">
   </app-loading-spinner>
 
-  <!-- Estado Vacío -->
+  <!-- estado vacio -->
   <div *ngIf="!moviesService.isLoading() && displayMovies().length === 0" class="empty-state">
     <span class="empty-icon">[!]</span>
     <h3>NO SE ENCONTRARON REGISTROS O FUNCIONES</h3>
     <p>MODIFICAR LA FECHA SELECCIONADA O LOS PARÁMETROS DE BÚSQUEDA EN LA CONSOLA.</p>
   </div>
 
-  <!-- SECTION 4: GRILLA 2 COLUMNAS DE PELÍCULAS (Estilo Nitehawk + Verde Nostromo CRT) -->
+  <!-- seccion 4: grilla de peliculas -->
   <main *ngIf="!moviesService.isLoading() && displayMovies().length > 0" class="movies-grid-2col">
     <article *ngFor="let movie of displayMovies()" class="nitehawk-movie-card">
 
-      <!-- Banner Panorámico con Título Overlay + Rayas CRT -->
+      <!-- banner con titulo y rayas crt -->
       <div class="movie-banner-wrapper" [routerLink]="['/movies', getMovieSlug(movie.title)]">
         <img [src]="movie.posterUrl" [alt]="movie.title" referrerpolicy="no-referrer" (error)="onImageError($event)"
           loading="lazy" />
-        <!-- Rayas CRT estilo Alien (1979) -->
+        <!-- rayas crt -->
         <div class="crt-banner-lines"></div>
         <div class="banner-gradient-overlay"></div>
 
-        <!-- Título Overlay en Verde Nostromo / Blanco -->
+        <!-- titulo overlay -->
         <h2 class="banner-movie-title">{{ movie.title | uppercase }}</h2>
 
         <div class="banner-badges">
@@ -109,7 +109,7 @@
         </div>
       </div>
 
-      <!-- Botones de Funciones / Horarios Abajo de la Imagen (Filtrados por la Fecha Seleccionada) -->
+      <!-- horarios y funciones -->
       <div class="movie-showtimes-bar">
         @if (getShowtimesForMovieAndSelectedDate(movie.id).length) {
         <a *ngFor="let st of getShowtimesForMovieAndSelectedDate(movie.id)" [routerLink]="['/seats', st.id]" class="st-btn"
@@ -129,7 +129,7 @@
     </article>
   </main>
 
-  <!-- MODAL DE CALENDARIO CUSTOM CINE VIP -->
+  <!-- modal de calendario custom -->
   <div class="calendar-modal-overlay" *ngIf="showCalendarModal()" (click)="closeCalendarModal()">
     <div class="calendar-modal-content" (click)="$event.stopPropagation()">
       <div class="calendar-modal-header">

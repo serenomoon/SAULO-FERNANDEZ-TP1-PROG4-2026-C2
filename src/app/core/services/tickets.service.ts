@@ -1,146 +1,195 @@
 import { Injectable, inject, signal, WritableSignal } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { AuthService } from './auth.service';
+import { SeatsService } from './seats.service';
+import { AdminService } from './admin.service';
 import { OrderTicket } from '../models/ticket.model';
 
-// Tickets demo iniciales para testing inmediato en el escáner
-const DEMO_TICKETS: OrderTicket[] = [
-  {
-    id: 'TKT-VIP-8891',
-    customerName: 'Ellen Ripley',
-    movieTitle: 'Alien: El Octavo Pasajero',
-    roomName: 'SALA 1 LÁSER 4D',
-    startTime: '2026-10-06 21:30',
-    seats: ['J-12 (VIP)', 'J-13 (VIP)'],
-    candyItems: [{ name: 'Combo Nostromo Pochoclos + Gaseosa XL', quantity: 1, price: 4500 }],
-    subtotal: 12500,
-    discount: 2500,
-    total: 10000,
-    createdAt: '2026-10-06 18:00',
-    isEntryValidated: false,
-    isCandyValidated: false,
-    status: 'active'
-  },
-  {
-    id: 'TKT-VIP-5542',
-    customerName: 'Bishop Synthetic341',
-    movieTitle: 'Terminator 2: El Juicio Final',
-    roomName: 'SALA 3 IMAX 3D',
-    startTime: '2026-10-06 20:00',
-    seats: ['K-05', 'K-06'],
-    candyItems: [],
-    subtotal: 8000,
-    discount: 0,
-    total: 8000,
-    createdAt: '2026-10-06 16:30',
-    isEntryValidated: true,
-    isCandyValidated: true,
-    validatedAt: '2026-10-06 19:45:12',
-    validatedBy: 'weyland@weyland-yutani.com',
-    status: 'used'
-  }
-];
+function extractUuid(str?: string): string | null {
+  if (!str) return null;
+  const match = str.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  return match ? match[0] : null;
+}
 
 @Injectable({
   providedIn: 'root'
 })
 export class TicketsService {
   private supabase = inject(SupabaseService);
+  private authService = inject(AuthService);
+  private seatsService = inject(SeatsService);
+  private adminService = inject(AdminService);
 
-  readonly tickets: WritableSignal<OrderTicket[]> = signal<OrderTicket[]>(DEMO_TICKETS);
+  readonly tickets: WritableSignal<OrderTicket[]> = signal<OrderTicket[]>([]);
   readonly selectedTicket: WritableSignal<OrderTicket | null> = signal<OrderTicket | null>(null);
 
   constructor() {
-    this.loadTicketsFromStorage();
-  }
-
-  private loadTicketsFromStorage(): void {
+    // limpio residuos previos en localstorage
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
-        const saved = localStorage.getItem('cinevip_tickets');
-        if (saved) {
-          const parsed: OrderTicket[] = JSON.parse(saved);
-          // Mezclar con los demo para no perder la semilla de prueba
-          const merged = [...parsed, ...DEMO_TICKETS.filter(d => !parsed.some(p => p.id === d.id))];
-          this.tickets.set(merged);
-        }
-      } catch (err) {
-        console.error('Error cargando tickets de localStorage:', err);
+        Object.keys(localStorage).forEach(key => {
+          if (key.startsWith('cinevip_')) {
+            localStorage.removeItem(key);
+          }
+        });
+      } catch (e) {
+        console.warn('Error al limpiar localStorage en TicketsService:', e);
       }
     }
+    this.fetchTicketsFromSupabase();
   }
 
-  private saveTicketsToStorage(list: OrderTicket[]): void {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      try {
-        localStorage.setItem('cinevip_tickets', JSON.stringify(list));
-      } catch (err) {
-        console.error('Error guardando tickets en localStorage:', err);
+  // consulto tickets en supabase
+  async fetchTicketsFromSupabase(): Promise<OrderTicket[]> {
+    try {
+      const { data, error } = await this.supabase.api
+        .from('tickets')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && data) {
+        const remoteTickets: OrderTicket[] = data.map((item: any) => ({
+          id: item.qr_code || item.id,
+          customerName: item.user_email || 'Cliente VIP',
+          movieTitle: item.movie_title,
+          roomName: item.room_name,
+          startTime: item.start_time,
+          seats: item.seats_json || [],
+          candyItems: item.candy_items_json || [],
+          subtotal: item.total_paid,
+          discount: item.discount_amount || 0,
+          total: item.total_paid,
+          createdAt: item.created_at,
+          isEntryValidated: item.is_entry_validated,
+          isCandyValidated: item.is_candy_validated,
+          status: item.status || 'active'
+        }));
+
+        this.tickets.set(remoteTickets);
+        return remoteTickets;
       }
+    } catch (err) {
+      console.warn('Error al consultar tickets en Supabase DB:', err);
     }
+    return this.tickets();
   }
 
-  /**
-   * Guarda un nuevo ticket emitido durante el checkout
-   */
+  // registro un ticket en supabase
   async registerTicket(ticket: OrderTicket): Promise<void> {
     ticket.status = ticket.status || 'active';
     ticket.isEntryValidated = false;
     ticket.isCandyValidated = false;
 
-    const currentList = this.tickets();
-    const updated = [ticket, ...currentList.filter(t => t.id !== ticket.id)];
-    this.tickets.set(updated);
-    this.saveTicketsToStorage(updated);
+    // 1. resuelvo showtime_id
+    let validShowtimeId: string | null = extractUuid((ticket as any).showtimeId);
 
-    // Intentar persistir en Supabase DB
     try {
-      await this.supabase.api.from('tickets').upsert({
-        id: ticket.id,
-        user_email: ticket.customerName,
-        movie_title: ticket.movieTitle,
-        room_name: ticket.roomName,
-        start_time: ticket.startTime,
-        seats_json: ticket.seats,
-        candy_items_json: ticket.candyItems,
-        total_paid: ticket.total,
+      if (validShowtimeId) {
+        const { data: stCheck } = await this.supabase.api
+          .from('showtimes')
+          .select('id')
+          .eq('id', validShowtimeId)
+          .maybeSingle();
+        if (!stCheck) validShowtimeId = null;
+      }
+
+      if (!validShowtimeId) {
+        const { data: stFirst } = await this.supabase.api
+          .from('showtimes')
+          .select('id')
+          .limit(1)
+          .maybeSingle();
+        if (stFirst && extractUuid(stFirst.id)) {
+          validShowtimeId = stFirst.id;
+        }
+      }
+    } catch (e) {
+      console.warn('Error buscando showtime_id en DB:', e);
+    }
+
+    if (!validShowtimeId) {
+      console.error('No se encontró ningún showtime_id válido en public.showtimes.');
+      return;
+    }
+
+    // 2. resuelvo user_id
+    const GUEST_ID = '00000000-0000-0000-0000-000000000000';
+    const currentUser = this.authService.currentUser();
+    const userIdUuid = currentUser && extractUuid(currentUser.id) ? currentUser.id : GUEST_ID;
+
+    // 3. inserto en supabase
+    try {
+      const guestInfo = ticket.customerDni 
+        ? `${ticket.customerName || 'Invitado VIP'} (DNI: ${ticket.customerDni})`
+        : (ticket.customerName || 'cliente@cinevip.com');
+
+      const payload = {
+        user_id: userIdUuid,
+        user_email: currentUser?.email || guestInfo,
+        showtime_id: validShowtimeId,
+        movie_title: ticket.movieTitle || 'Película Cine VIP',
+        room_name: ticket.roomName || 'Sala Principal',
+        start_time: ticket.startTime ? new Date(ticket.startTime).toISOString() : new Date().toISOString(),
+        seats_json: ticket.seats || [],
+        candy_items_json: ticket.candyItems || [],
+        coupon_code: (ticket as any).couponCode || null,
+        discount_amount: ticket.discount || 0,
+        wallet_credit_used: (ticket as any).walletCreditUsed || 0,
+        points_earned: Math.floor(ticket.total || 0),
+        total_paid: ticket.total || 0,
         payment_method: 'combined',
         qr_code: ticket.id,
         is_entry_validated: false,
         is_candy_validated: false,
         status: 'active'
-      });
+      };
+
+      const { data, error } = await this.supabase.api
+        .from('tickets')
+        .insert([payload])
+        .select();
+
+      if (error) {
+        console.error('Error al insertar ticket:', error);
+      } else {
+        // marco las butacas como ocupadas
+        if (validShowtimeId && ticket.seats && ticket.seats.length > 0) {
+          await this.seatsService.markSeatsAsOccupiedInDb(validShowtimeId, ticket.seats);
+        }
+        await this.adminService.logAuditAction(
+          'TICKET_PURCHASE', 
+          `Compra de ticket efectuada por ${ticket.customerName || 'Invitado'} (${ticket.seats?.length || 0} butacas) - Película: ${ticket.movieTitle || 'Cine VIP'}`
+        );
+      }
     } catch (err) {
-      console.warn('Persistencia remota en Supabase tickets omitida / en modo local:', err);
+      console.error('Excepción al registrar ticket en Supabase DB:', err);
     }
+
+    // refresco la lista desde la bd
+    await this.fetchTicketsFromSupabase();
   }
 
-  /**
-   * Busca un ticket por código QR, ID exacto o fragmento
-   */
+  // busco un ticket por qr o id
   async findTicketByQrOrId(query: string): Promise<OrderTicket | null> {
     const cleanQuery = query.trim().toUpperCase();
     if (!cleanQuery) return null;
 
-    // 1. Buscar en lista local / local storage
-    const match = this.tickets().find(t => 
-      t.id.toUpperCase() === cleanQuery || 
-      t.id.toUpperCase().includes(cleanQuery) ||
-      (t.customerName && t.customerName.toUpperCase().includes(cleanQuery))
-    );
-
-    if (match) return match;
-
-    // 2. Buscar en Supabase DB
+    // 1. consulta directa a supabase
     try {
-      const { data, error } = await this.supabase.api
-        .from('tickets')
-        .select('*')
-        .or(`id.eq.${cleanQuery},qr_code.eq.${cleanQuery}`)
-        .maybeSingle();
+      const uuidCandidate = extractUuid(cleanQuery);
+      let queryBuilder = this.supabase.api.from('tickets').select('*');
+
+      if (uuidCandidate && uuidCandidate.toUpperCase() === cleanQuery) {
+        queryBuilder = queryBuilder.or(`id.eq.${uuidCandidate},qr_code.ilike.${cleanQuery}`);
+      } else {
+        queryBuilder = queryBuilder.ilike('qr_code', cleanQuery);
+      }
+
+      const { data, error } = await queryBuilder.maybeSingle();
 
       if (data && !error) {
         const remoteTicket: OrderTicket = {
-          id: data.id,
+          id: data.qr_code || data.id,
           customerName: data.user_email || 'Cliente VIP',
           movieTitle: data.movie_title,
           roomName: data.room_name,
@@ -158,17 +207,24 @@ export class TicketsService {
         return remoteTicket;
       }
     } catch (err) {
-      console.warn('Error buscando ticket en Supabase:', err);
+      console.warn('Error buscando ticket en Supabase DB:', err);
     }
 
-    return null;
+    // 2. re-consulto tickets
+    const updatedList = await this.fetchTicketsFromSupabase();
+    const match = updatedList.find(t => 
+      t.id.toUpperCase() === cleanQuery || 
+      t.id.toUpperCase().includes(cleanQuery) ||
+      (t.customerName && t.customerName.toUpperCase().includes(cleanQuery))
+    );
+
+    return match || null;
   }
 
-  /**
-   * Valida la entrada del espectador al cine inhabilitando el ticket para futuros reingresos (RN-10)
-   */
+  // valido la entrada a la sala
   async validateEntry(ticketId: string, validatorEmail: string = 'operador@weyland-yutani.com'): Promise<{ success: boolean; message: string; ticket: OrderTicket | null }> {
-    const ticket = this.tickets().find(t => t.id === ticketId);
+    let ticket = await this.findTicketByQrOrId(ticketId);
+
     if (!ticket) {
       return { success: false, message: 'TICKET NO ENCONTRADO EN EL SISTEMA.', ticket: null };
     }
@@ -185,39 +241,52 @@ export class TicketsService {
       return { success: false, message: '⛔ ACCESO RECHAZADO: EL TICKET FUE CANCELADO Y REEMBOLSADO.', ticket };
     }
 
-    // Marcar como usado
-    ticket.isEntryValidated = true;
-    ticket.status = 'used';
-    ticket.validatedAt = new Date().toLocaleTimeString('es-AR') + ' ' + new Date().toLocaleDateString('es-AR');
-    ticket.validatedBy = validatorEmail;
-
-    // Actualizar estado local
-    const updated = this.tickets().map(t => t.id === ticketId ? { ...ticket } : t);
-    this.tickets.set(updated);
-    this.saveTicketsToStorage(updated);
-
-    // Intentar actualizar Supabase
+    // actualizo directo en la bd
     try {
-      await this.supabase.api.from('tickets').update({
+      const uuidCandidate = extractUuid(ticketId);
+      let updateQuery = this.supabase.api.from('tickets').update({
         is_entry_validated: true,
         status: 'used'
-      }).eq('id', ticketId);
+      });
+
+      if (uuidCandidate && uuidCandidate === ticketId) {
+        updateQuery = updateQuery.eq('id', ticketId);
+      } else {
+        updateQuery = updateQuery.eq('qr_code', ticketId);
+      }
+
+      const { error } = await updateQuery.select();
+      if (error) {
+        console.error('Error actualizando ingreso en Supabase DB:', error);
+      }
     } catch (err) {
-      console.warn('Error al actualizar ticket en Supabase:', err);
+      console.warn('Excepción actualizando ingreso en Supabase DB:', err);
     }
+
+    // refresco desde la bd
+    const list = await this.fetchTicketsFromSupabase();
+    const updatedTicket = list.find(t => t.id.toUpperCase() === ticketId.trim().toUpperCase()) || {
+      ...ticket,
+      isEntryValidated: true,
+      status: 'used'
+    };
+
+    await this.adminService.logAuditAction(
+      'TICKET_VALIDATE_ENTRY',
+      `Ingreso a sala validado para Ticket QR/ID [${ticket.id}] por el operador ${validatorEmail}`
+    );
 
     return { 
       success: true, 
       message: `✅ INGRESO APROBADO: TICKET INHABILITADO CORRECTAMENTE PARA REINGRESO. BIENVENIDO A LA SALA.`, 
-      ticket 
+      ticket: updatedTicket 
     };
   }
 
-  /**
-   * Valida la entrega de Candy Bar asociada al ticket
-   */
+  // valido la entrega del candy bar
   async validateCandy(ticketId: string, validatorEmail: string = 'operador@weyland-yutani.com'): Promise<{ success: boolean; message: string; ticket: OrderTicket | null }> {
-    const ticket = this.tickets().find(t => t.id === ticketId);
+    let ticket = await this.findTicketByQrOrId(ticketId);
+
     if (!ticket) {
       return { success: false, message: 'TICKET NO ENCONTRADO EN EL SISTEMA.', ticket: null };
     }
@@ -226,28 +295,43 @@ export class TicketsService {
       return { success: false, message: '⛔ LOS PRODUCTOS DE CANDY BAR YA FUERON ENTREGADOS ANTERIORMENTE.', ticket };
     }
 
-    ticket.isCandyValidated = true;
-
-    const updated = this.tickets().map(t => t.id === ticketId ? { ...ticket } : t);
-    this.tickets.set(updated);
-    this.saveTicketsToStorage(updated);
-
     try {
-      await this.supabase.api.from('tickets').update({
+      const uuidCandidate = extractUuid(ticketId);
+      let updateQuery = this.supabase.api.from('tickets').update({
         is_candy_validated: true
-      }).eq('id', ticketId);
+      });
+
+      if (uuidCandidate && uuidCandidate === ticketId) {
+        updateQuery = updateQuery.eq('id', ticketId);
+      } else {
+        updateQuery = updateQuery.eq('qr_code', ticketId);
+      }
+
+      const { error } = await updateQuery.select();
+      if (error) {
+        console.error('Error actualizando candy en Supabase DB:', error);
+      }
     } catch (err) {
-      console.warn('Error al actualizar candy ticket en Supabase:', err);
+      console.warn('Excepción actualizando candy en Supabase DB:', err);
     }
 
-    return { success: true, message: '✅ CANDY BAR ENTREGADO CON ÉXITO.', ticket };
+    const list = await this.fetchTicketsFromSupabase();
+    const updatedTicket = list.find(t => t.id.toUpperCase() === ticketId.trim().toUpperCase()) || {
+      ...ticket,
+      isCandyValidated: true
+    };
+
+    await this.adminService.logAuditAction(
+      'TICKET_VALIDATE_CANDY',
+      `Entrega de productos de Candy Bar efectuada para Ticket QR/ID [${ticket.id}] por operador ${validatorEmail}`
+    );
+
+    return { success: true, message: '✅ CANDY BAR ENTREGADO CON ÉXITO.', ticket: updatedTicket };
   }
 
-  /**
-   * Cancela una compra de entrada hasta 2 horas antes de la función reembolsando el crédito a la billetera virtual (RN-11)
-   */
+  // me fijo si se puede cancelar el ticket
   async cancelTicket(ticketId: string, currentUser: any): Promise<{ success: boolean; message: string; refundedAmount: number }> {
-    const ticket = this.tickets().find(t => t.id === ticketId);
+    const ticket = await this.findTicketByQrOrId(ticketId);
     if (!ticket) {
       return { success: false, message: 'TICKET NO ENCONTRADO EN EL SISTEMA.', refundedAmount: 0 };
     }
@@ -260,14 +344,13 @@ export class TicketsService {
       return { success: false, message: 'NO ES POSIBLE CANCELAR UN TICKET QUE YA FUE UTILIZADO EN SALA.', refundedAmount: 0 };
     }
 
-    // Verificar ventana de tiempo de 2 horas (RN-11)
+    // se fija si faltan mas de 2 horas para cancelar
     if (ticket.startTime) {
       const showtimeDate = new Date(ticket.startTime);
       const now = new Date();
       const diffMs = showtimeDate.getTime() - now.getTime();
       const diffHours = diffMs / (1000 * 60 * 60);
 
-      // Si falta menos de 2 horas (y no es fecha demo futura flexible)
       if (diffHours < 2 && diffHours > -24) {
         return { 
           success: false, 
@@ -277,23 +360,26 @@ export class TicketsService {
       }
     }
 
-    // Procesar cancelación y reembolso
-    ticket.status = 'cancelled';
     const refundAmount = ticket.total;
 
-    // Actualizar estado local
-    const updated = this.tickets().map(t => t.id === ticketId ? { ...ticket } : t);
-    this.tickets.set(updated);
-    this.saveTicketsToStorage(updated);
-
-    // Actualizar Supabase DB
     try {
-      await this.supabase.api.from('tickets').update({
+      const uuidCandidate = extractUuid(ticketId);
+      let updateQuery = this.supabase.api.from('tickets').update({
         status: 'cancelled'
-      }).eq('id', ticketId);
+      });
+
+      if (uuidCandidate && uuidCandidate === ticketId) {
+        updateQuery = updateQuery.eq('id', ticketId);
+      } else {
+        updateQuery = updateQuery.eq('qr_code', ticketId);
+      }
+
+      await updateQuery;
     } catch (err) {
       console.warn('Error cancelando ticket en Supabase DB:', err);
     }
+
+    await this.fetchTicketsFromSupabase();
 
     return {
       success: true,
@@ -302,3 +388,4 @@ export class TicketsService {
     };
   }
 }
+

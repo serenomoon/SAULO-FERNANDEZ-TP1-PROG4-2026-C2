@@ -11,10 +11,12 @@ export class ShowtimesService {
   private supabase = inject(SupabaseService);
   private moviesService = inject(MoviesService);
 
-  /**
-   * Obtiene las funciones disponibles para una película específica
-   */
+  // obtengo las funciones de la pelicula
   async getShowtimesForMovie(movieId: string): Promise<Showtime[]> {
+    const now = new Date();
+    // filtro desde la hora actual
+    const cutoffTime = new Date(now.getTime() - 15 * 60 * 1000);
+
     try {
       const { data, error } = await this.supabase.api
         .from('showtimes')
@@ -24,6 +26,7 @@ export class ShowtimesService {
         `)
         .eq('movie_id', movieId)
         .eq('is_available', true)
+        .gte('start_time', cutoffTime.toISOString())
         .order('start_time', { ascending: true });
 
       if (!error && data && data.length > 0) {
@@ -41,16 +44,28 @@ export class ShowtimesService {
         }));
       }
 
-      return this.generateDefaultShowtimes(movieId);
+      const generated = this.generateDefaultShowtimes(movieId);
+      return generated.filter(s => new Date(s.startTime).getTime() > cutoffTime.getTime());
     } catch {
-      return this.generateDefaultShowtimes(movieId);
+      const generated = this.generateDefaultShowtimes(movieId);
+      return generated.filter(s => new Date(s.startTime).getTime() > cutoffTime.getTime());
     }
   }
 
-  /**
-   * Obtiene una función por su ID
-   */
+  // busco una funcion por id
   async getShowtimeById(id: string): Promise<Showtime | null> {
+    if (!id) return null;
+
+    // si es un id sintetico
+    if (id.startsWith('showtime-')) {
+      const parts = id.split('-');
+      const movieId = parts.length >= 4 ? parts.slice(1, -2).join('-') : (parts.length >= 2 ? parts[1] : id);
+      const list = await this.getShowtimesForMovie(movieId);
+      const found = list.find(s => s.id === id);
+      if (found) return found;
+    }
+
+    // si no busco en la bd
     try {
       const { data, error } = await this.supabase.api
         .from('showtimes')
@@ -59,7 +74,7 @@ export class ShowtimesService {
           rooms (name, capacity)
         `)
         .eq('id', id)
-        .single();
+        .maybeSingle();
 
       if (!error && data) {
         return {
@@ -81,9 +96,7 @@ export class ShowtimesService {
     }
   }
 
-  /**
-   * Genera un hash numérico simple a partir del ID de la película
-   */
+  // calculo un hash numerico del id
   private getMovieHash(movieId: string): number {
     let hash = 0;
     for (let i = 0; i < movieId.length; i++) {
@@ -93,15 +106,12 @@ export class ShowtimesService {
     return Math.abs(hash);
   }
 
-  /**
-   * Genera funciones por defecto respetando los formatos soportados por la película
-   * e intercalando días y horarios para una cartelera variada.
-   */
+  // genero funciones por defecto para la pelicula
   private generateDefaultShowtimes(movieId: string): Showtime[] {
     const today = new Date();
     const movie = this.moviesService.movies().find(m => m.id === movieId);
 
-    // Formatos reales definidos en la película
+    // formatos de la pelicula
     const movieFormats: MovieFormat[] = (movie?.formats && movie.formats.length > 0)
       ? movie.formats
       : ['2D', '3D'];
@@ -119,7 +129,7 @@ export class ShowtimesService {
     const showtimes: Showtime[] = [];
     const movieHash = this.getMovieHash(movieId);
 
-    // Variaciones de horarios para alternar según película y día
+    // variaciones de horarios
     const hourSchedules = [
       [15, 18, 21],
       [16, 19, 22],
@@ -127,16 +137,16 @@ export class ShowtimesService {
       [17, 20, 23]
     ];
 
-    // Generar funciones para los próximos 30 días
+    // genero funciones para los proximos 30 dias
     for (let dayOffset = 0; dayOffset < 30; dayOffset++) {
-      // HOY (dayOffset 0) muestra todas las películas. Para otros días, alternamos la presencia (~75% disponibilidad)
+      // hoy muestro todas las peliculas
       const isScheduledToday = dayOffset === 0 || ((movieHash + dayOffset * 7) % 4) !== 0;
 
       if (!isScheduledToday) {
         continue;
       }
 
-      // Seleccionar horarios según película y día
+      // elijo horarios
       const scheduleIdx = (movieHash + dayOffset) % hourSchedules.length;
       const baseHours = hourSchedules[scheduleIdx];
 
@@ -144,9 +154,15 @@ export class ShowtimesService {
         const start = new Date(today);
         start.setDate(today.getDate() + dayOffset);
 
-        // Desfase de minutos (00, 15, 30, 45) según idx y película
+        // si es hoy y la hora paso la muevo a mas tarde
+        let targetHour = hour;
+        if (dayOffset === 0 && hour <= today.getHours()) {
+          targetHour = Math.min(23, today.getHours() + (idx + 1) * 2);
+        }
+
+        // minutos de desfase
         const minuteOffset = ((movieHash + idx) % 4) * 15;
-        start.setHours(hour, minuteOffset, 0, 0);
+        start.setHours(targetHour, minuteOffset, 0, 0);
 
         const end = new Date(start);
         end.setHours(start.getHours() + 2, start.getMinutes() + 15);

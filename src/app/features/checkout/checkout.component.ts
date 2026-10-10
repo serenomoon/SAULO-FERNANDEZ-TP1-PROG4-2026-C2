@@ -37,7 +37,7 @@ export class CheckoutComponent implements OnInit {
   readonly movie: WritableSignal<Movie | null> = signal<Movie | null>(null);
   readonly showtime: WritableSignal<Showtime | null> = signal<Showtime | null>(null);
 
-  // Form Signals / Fields
+  // inputs del formulario
   readonly customerName: WritableSignal<string> = signal<string>('');
   readonly customerEmail: WritableSignal<string> = signal<string>('');
   readonly customerDni: WritableSignal<string> = signal<string>('');
@@ -45,15 +45,15 @@ export class CheckoutComponent implements OnInit {
   readonly appliedCoupon: WritableSignal<string | null> = signal<string | null>(null);
   readonly discountRate: WritableSignal<number> = signal<number>(0);
 
-  readonly paymentMethod: WritableSignal<'wallet' | 'card'> = signal<'wallet' | 'card'>('wallet');
+  readonly paymentMethod: WritableSignal<'wallet' | 'card' | 'points'> = signal<'wallet' | 'card' | 'points'>('wallet');
   readonly isProcessing: WritableSignal<boolean> = signal<boolean>(false);
   readonly errorMessage: WritableSignal<string | null> = signal<string | null>(null);
 
-  // Completed Order Signal
+  // orden completada
   readonly completedOrder: WritableSignal<OrderTicket | null> = signal<OrderTicket | null>(null);
   readonly qrDataUrl: WritableSignal<string | null> = signal<string | null>(null);
 
-  // Getters para montos y totalizaciones
+  // getters de totales
   get seatsTotal(): number {
     return this.seatsService.totalAmount();
   }
@@ -84,7 +84,44 @@ export class CheckoutComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    const ticketIdParam = this.route.snapshot.queryParams['ticketId'];
+    if (ticketIdParam) {
+      const foundTicket = await this.ticketsService.findTicketByQrOrId(ticketIdParam);
+      if (foundTicket) {
+        if (!foundTicket.qrCodeUrl) {
+          const qrPayload = JSON.stringify({
+            ticketId: foundTicket.id,
+            movie: foundTicket.movieTitle,
+            room: foundTicket.roomName,
+            time: foundTicket.startTime,
+            seats: foundTicket.seats,
+            candyCount: foundTicket.candyItems.length,
+            totalPaid: foundTicket.total
+          });
+          foundTicket.qrCodeUrl = await generateQrCodeUrl(qrPayload);
+        }
+        this.completedOrder.set(foundTicket);
+        return;
+      }
+    }
+
+    const hasSeats = this.seatsService.selectedSeats().length > 0;
+    const hasCandy = this.candyService.selectedItems().length > 0;
     const showtimeId = this.route.snapshot.queryParams['showtimeId'] || this.seatsService.showtimeId();
+
+    // si el usuario esta haciendo una compra nueva, resetea la orden anterior
+    if (hasSeats || hasCandy || showtimeId) {
+      this.completedOrder.set(null);
+      this.checkoutService.clearOrder();
+    } else {
+      // si entra sin nada seleccionado, se fija si hay una orden previa
+      const previousOrder = this.checkoutService.currentOrder();
+      if (previousOrder) {
+        this.completedOrder.set(previousOrder);
+        return;
+      }
+    }
+
     if (showtimeId) {
       const st = await this.showtimesService.getShowtimeById(showtimeId);
       if (st) {
@@ -94,11 +131,37 @@ export class CheckoutComponent implements OnInit {
       }
     }
 
-    // Auto-fill user data if logged in
+    // autocompleta los datos si inicio sesion
     const user = this.authService.currentUser();
     if (user) {
       this.customerName.set(`${user.firstName} ${user.lastName}`);
       this.customerEmail.set(user.email);
+
+      // si no hay nada en el carrito, muestra el ultimo ticket
+      if (!this.seatsService.selectedSeats().length && !this.candyService.selectedItems().length && !showtimeId) {
+        const userTickets = this.ticketsService.tickets().filter(t => {
+          const cName = (t.customerName || '').toLowerCase();
+          return Boolean((user.email && cName.includes(user.email.toLowerCase())) ||
+                         (user.firstName && user.firstName.length > 1 && cName.includes(user.firstName.toLowerCase())));
+        });
+
+        if (userTickets.length > 0) {
+          const latest = userTickets[0];
+          if (!latest.qrCodeUrl) {
+            const qrPayload = JSON.stringify({
+              ticketId: latest.id,
+              movie: latest.movieTitle,
+              room: latest.roomName,
+              time: latest.startTime,
+              seats: latest.seats,
+              candyCount: latest.candyItems.length,
+              totalPaid: latest.total
+            });
+            latest.qrCodeUrl = await generateQrCodeUrl(qrPayload);
+          }
+          this.completedOrder.set(latest);
+        }
+      }
     }
   }
 
@@ -106,7 +169,7 @@ export class CheckoutComponent implements OnInit {
     const code = this.couponCode().trim().toUpperCase();
     if (code === 'BIENVENIDO20') {
       this.appliedCoupon.set(code);
-      this.discountRate.set(0.20); // 20% OFF (RN-04)
+      this.discountRate.set(0.20); // 20% off
       this.errorMessage.set(null);
     } else {
       this.errorMessage.set('CÓDIGO DE CUPÓN INVÁLIDO O EXPIRADO.');
@@ -122,7 +185,7 @@ export class CheckoutComponent implements OnInit {
   async processCheckout(): Promise<void> {
     this.errorMessage.set(null);
 
-    // Validation
+    // validaciones
     if (!this.customerName().trim() || !this.customerEmail().trim()) {
       this.errorMessage.set('POR FAVOR COMPLETA NOMBRE Y EMAIL DE CONTACTO.');
       return;
@@ -134,7 +197,7 @@ export class CheckoutComponent implements OnInit {
     }
 
     if (!this.authService.isAuthenticated()) {
-      // Si es invitado y tiene seleccionada billetera, cambiar automáticamente a tarjeta
+      // si es invitado y tenia billetera, pasa a tarjeta
       if (this.paymentMethod() === 'wallet') {
         this.paymentMethod.set('card');
       }
@@ -153,17 +216,42 @@ export class CheckoutComponent implements OnInit {
       }
     }
 
+    if (this.paymentMethod() === 'points') {
+      const user = this.authService.currentUser();
+      if (!user) {
+        this.errorMessage.set('LOS CLIENTES INVITADOS NO PUEDEN CANJEAR PUNTOS. INICIÁ SESIÓN O SELECCIONÁ OTRO MÉTODO DE PAGO.');
+        return;
+      }
+
+      const pointsNeeded = Math.floor(this.finalTotal);
+      if ((user.points || 0) < pointsNeeded) {
+        this.errorMessage.set(`PUNTOS INSUFICIENTES. DISPONÉS DE ${user.points || 0} PTS Y NECESITÁS ${pointsNeeded} PTS PARA CUBRIR ESTA COMPRA.`);
+        return;
+      }
+    }
+
     this.isProcessing.set(true);
 
     try {
-      // Si el pago es con billetera virtual, descontar del usuario
+      // actualiza el saldo o puntos en supabase
       const user = this.authService.currentUser();
-      if (user && this.paymentMethod() === 'wallet') {
-        user.walletBalance = (user.walletBalance || 0) - this.finalTotal;
-        // RN-07: Acumular 1 punto por cada $1 gastado
-        const pointsEarned = Math.floor(this.finalTotal);
-        user.points = (user.points || 0) + pointsEarned;
-        this.authService.currentUser.set({ ...user });
+      if (user) {
+        if (this.paymentMethod() === 'wallet') {
+          const newBalance = (user.walletBalance || 0) - this.finalTotal;
+          // suma 1 punto por cada $1
+          const pointsEarned = Math.floor(this.finalTotal);
+          const newPoints = (user.points || 0) + pointsEarned;
+          await this.authService.updateWalletAndPoints(user.id, newBalance, newPoints);
+        } else if (this.paymentMethod() === 'points') {
+          const pointsUsed = Math.floor(this.finalTotal);
+          const newPoints = Math.max(0, (user.points || 0) - pointsUsed);
+          await this.authService.updateWalletAndPoints(user.id, user.walletBalance || 0, newPoints);
+        } else if (this.paymentMethod() === 'card') {
+          // pago con tarjeta: suma puntos vip
+          const pointsEarned = Math.floor(this.finalTotal);
+          const newPoints = (user.points || 0) + pointsEarned;
+          await this.authService.updateWalletAndPoints(user.id, user.walletBalance || 0, newPoints);
+        }
       }
 
       const orderId = 'TKT-' + Math.random().toString(36).substring(2, 9).toUpperCase();
@@ -174,13 +262,35 @@ export class CheckoutComponent implements OnInit {
         price: item.product.price
       }));
 
-      const name = this.customerName();
-      const dni = this.customerDni().trim();
-      const mov = this.movie();
-      const st = this.showtime();
+      let name = this.customerName();
+      let dni = this.customerDni().trim();
+      let mov = this.movie();
+      let st = this.showtime();
 
-      const movieTitle = mov ? mov.title : 'PELÍCULA CINE VIP';
-      const roomName = (st && st.roomName) ? st.roomName : 'SALA PRINCIPAL';
+      const activeShowtimeId = (st ? st.id : null) || this.route.snapshot.queryParams['showtimeId'] || this.seatsService.showtimeId();
+      if (!st && activeShowtimeId) {
+        st = await this.showtimesService.getShowtimeById(activeShowtimeId);
+        if (st) this.showtime.set(st);
+      }
+
+      if (!mov && st) {
+        mov = await this.moviesService.getMovieById(st.movieId);
+        if (mov) this.movie.set(mov);
+      }
+
+      let movieTitle = mov ? mov.title : '';
+      if (!movieTitle && st) {
+        const found = await this.moviesService.getMovieById(st.movieId);
+        if (found) movieTitle = found.title;
+      }
+
+      if (!movieTitle && formattedSeats.length === 0 && candySummary.length > 0) {
+        movieTitle = 'CANDY BAR & CONFITERÍA VIP';
+      }
+
+      const roomName = (formattedSeats.length === 0 && candySummary.length > 0 && !st) 
+        ? 'BAR / RETIRO EN MOSTRADOR' 
+        : ((st && st.roomName) ? st.roomName : 'SALA PRINCIPAL');
       const startTime = st ? st.startTime : new Date().toISOString();
 
       const orderData: OrderTicket = {
@@ -197,8 +307,9 @@ export class CheckoutComponent implements OnInit {
         total: this.finalTotal,
         createdAt: new Date().toLocaleDateString('es-AR')
       };
+      (orderData as any).showtimeId = st ? st.id : undefined;
 
-      // Payload unificado para Código QR (RN-09)
+      // payload para el qr
       const qrPayload = JSON.stringify({
         ticketId: orderData.id,
         movie: orderData.movieTitle,
@@ -209,17 +320,17 @@ export class CheckoutComponent implements OnInit {
         totalPaid: orderData.total
       });
 
-      // Generate QR Code data URL
+      // genera el qr
       const qrUrl = await generateQrCodeUrl(qrPayload);
 
       orderData.qrCodeUrl = qrUrl;
       this.completedOrder.set(orderData);
       this.checkoutService.setOrder(orderData);
 
-      // Registrar ticket en la lista global de tickets / Supabase
+      // guarda el ticket en supabase
       await this.ticketsService.registerTicket(orderData);
 
-      // Reset selection state
+      // limpia la seleccion
       this.seatsService.clearSelection();
       this.candyService.clearCart();
 

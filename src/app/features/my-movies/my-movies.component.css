@@ -38,7 +38,7 @@
   font-size: 0.9rem;
 }
 
-/* Sections */
+/* secciones */
 .section-block {
   background: var(--industrial-panel);
   border: 1px solid var(--industrial-border);
@@ -55,7 +55,7 @@
   padding-bottom: 0.5rem;
 }
 
-/* Watched Grid */
+/* grilla de vistas */
 .watched-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -147,7 +147,7 @@
   margin-bottom: 0.8rem;
 }
 
-/* Reviews Box */
+/* resenas hechas */
 .existing-review-box {
   background: rgba(255, 255, 255, 0.03);
   border-left: 2px solid var(--terminal-amber);
@@ -214,7 +214,7 @@
   cursor: pointer;
 }
 
-/* Reviews List */
+/* lista de resenas */
 .reviews-list {
   display: flex;
   flex-direction: column;
@@ -247,13 +247,35 @@
   color: #6b7280;
 }
 
+.rev-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.btn-delete-rev {
+  background: transparent;
+  border: 1px solid var(--terminal-red);
+  color: var(--terminal-red);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.72rem;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-delete-rev:hover {
+  background: var(--terminal-red);
+  color: #ffffff;
+}
+
 .rev-text {
   font-size: 0.88rem;
   color: #e5e7eb;
   margin: 0.5rem 0 0 0;
 }
 
-/* Modal Styling */
+/* modal */
 .modal-backdrop {
   position: fixed;
   top: 0;
@@ -274,9 +296,11 @@
   background: #080a0c;
   border: 1px solid var(--terminal-green);
   width: 100%;
-  max-width: 550px;
+  max-width: 560px;
   padding: 2rem;
   box-shadow: 0 0 30px rgba(0, 255, 102, 0.2);
+  display: flex;
+  flex-direction: column;
 }
 
 .modal-title {
@@ -289,14 +313,27 @@
 .modal-subtitle {
   font-size: 0.9rem;
   color: #9ca3af;
-  margin: 0 0 1.5rem 0;
+  margin: 0 0 1.25rem 0;
+}
+
+.modal-error-toast {
+  background: rgba(255, 51, 51, 0.15);
+  border: 1px solid var(--terminal-red);
+  color: var(--terminal-red);
+  padding: 0.75rem 1rem;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.85rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .star-rating-selector {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--industrial-border);
   padding: 1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.25rem;
   text-align: center;
 }
 
@@ -334,11 +371,49 @@
   color: var(--terminal-amber);
 }
 
+/* formulario del modal */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  width: 100%;
+}
+
+.form-label {
+  display: block;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.82rem;
+  color: var(--terminal-green);
+  font-weight: bold;
+}
+
+.terminal-textarea {
+  width: 100%;
+  background: #000000;
+  border: 1px solid var(--industrial-border);
+  color: #ffffff;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.9rem;
+  padding: 0.8rem;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 110px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.terminal-textarea:focus {
+  border-color: var(--terminal-green);
+  box-shadow: 0 0 10px rgba(0, 255, 102, 0.3);
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 1rem;
-  margin-top: 1.5rem;
+  margin-top: 1rem;
 }
 
 .btn-cancel {
@@ -346,8 +421,14 @@
   border: 1px solid #4b5563;
   color: #9ca3af;
   font-family: 'Share Tech Mono', monospace;
-  padding: 0.6rem 1.2rem;
+  padding: 0.65rem 1.25rem;
   cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-cancel:hover:not(:disabled) {
+  border-color: #9ca3af;
+  color: #ffffff;
 }
 
 .btn-submit-review {
@@ -356,6 +437,40 @@
   border: none;
   font-family: 'Share Tech Mono', monospace;
   font-weight: bold;
-  padding: 0.6rem 1.2rem;
+  padding: 0.65rem 1.25rem;
   cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-submit-review:hover:not(:disabled) {
+  background: #00cc52;
+  box-shadow: 0 0 15px rgba(0, 255, 102, 0.5);
+}
+
+.btn-submit-review:disabled, .btn-cancel:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.border-cyan {
+  border-color: #00f0ff !important;
+  box-shadow: 0 0 15px rgba(0, 240, 255, 0.15);
+}
+
+.btn-view-qr-active {
+  background: #00f0ff;
+  color: #080a0c;
+  font-family: 'Share Tech Mono', monospace;
+  font-weight: bold;
+  font-size: 0.85rem;
+  padding: 0.6rem 1rem;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  transition: all 0.2s;
+}
+
+.btn-view-qr-active:hover {
+  background: #ffffff;
+  box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
 }

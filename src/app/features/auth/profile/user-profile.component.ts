@@ -35,22 +35,63 @@ export class UserProfileComponent {
   get clientTickets(): OrderTicket[] {
     const u = this.user;
     if (!u) return [];
-    return this.ticketsService.tickets().filter(t => 
-      t.customerName?.toLowerCase().includes(u.firstName.toLowerCase()) || 
-      t.customerName?.toLowerCase().includes(u.email.toLowerCase())
-    );
+    const email = u.email?.trim().toLowerCase();
+    const firstName = u.firstName?.trim().toLowerCase();
+    const lastName = u.lastName?.trim().toLowerCase();
+    return this.ticketsService.tickets().filter(t => {
+      const c = (t.customerName || '').toLowerCase();
+      return Boolean((email && c.includes(email)) ||
+                     (firstName && firstName.length > 1 && c.includes(firstName)) ||
+                     (lastName && lastName.length > 1 && c.includes(lastName)));
+    });
+  }
+
+  isTicketExpired(t: OrderTicket): boolean {
+    if (t.isEntryValidated || t.status === 'used' || t.status === 'cancelled') return false;
+    if (!t.startTime) return false;
+    const stTime = new Date(t.startTime).getTime();
+    if (isNaN(stTime)) return false;
+    // si la funcion ya arranco hace 2.5 hs y no la validaron en puerta, ya vencio
+    return stTime < (Date.now() - 2.5 * 60 * 60 * 1000);
+  }
+
+  get activeTickets(): OrderTicket[] {
+    return this.clientTickets.filter(t => 
+      t.status !== 'cancelled' && 
+      !t.isEntryValidated && 
+      t.status !== 'used' && 
+      !this.isTicketExpired(t) &&
+      !t.movieTitle?.toUpperCase().includes('CANDY BAR')
+    ).sort((a, b) => new Date(a.startTime || a.createdAt).getTime() - new Date(b.startTime || b.createdAt).getTime());
+  }
+
+  get usedTickets(): OrderTicket[] {
+    return this.clientTickets.filter(t => t.isEntryValidated || t.status === 'used');
+  }
+
+  get expiredTickets(): OrderTicket[] {
+    return this.clientTickets.filter(t => this.isTicketExpired(t));
+  }
+
+  get nextActiveTicket(): OrderTicket | null {
+    const active = this.activeTickets;
+    return active.length > 0 ? active[0] : null;
+  }
+
+  get latestTicket(): OrderTicket | null {
+    return this.nextActiveTicket || (this.clientTickets.length > 0 ? this.clientTickets[0] : null);
   }
 
   async logout(): Promise<void> {
     await this.authService.signOut();
   }
 
-  addWalletCredit(amount: number): void {
+  async addWalletCredit(amount: number): Promise<void> {
     const u = this.user;
     if (u) {
-      u.walletBalance = (u.walletBalance || 0) + amount;
-      this.authService.currentUser.set({ ...u });
-      this.notificationMsg.set(`¡RECARGA EXITOSA! SE AÑADIERON $${amount} ARS A TU BILLETERA VIRTUAL.`);
+      const newBalance = (u.walletBalance || 0) + amount;
+      await this.authService.updateWalletAndPoints(u.id, newBalance);
+      this.notificationMsg.set(`¡RECARGA EXITOSA! SE AÑADIERON $${amount} ARS A TU BILLETERA VIRTUAL EN SUPABASE DB.`);
       setTimeout(() => this.notificationMsg.set(null), 3500);
     }
   }
@@ -61,9 +102,9 @@ export class UserProfileComponent {
 
     const res = await this.ticketsService.cancelTicket(ticket.id, u);
     if (res.success) {
-      // Reembolsar saldo a la billetera en la sesión activa
-      u.walletBalance = (u.walletBalance || 0) + res.refundedAmount;
-      this.authService.currentUser.set({ ...u });
+      // devuelve la plata a la billetera en supabase
+      const newBalance = (u.walletBalance || 0) + res.refundedAmount;
+      await this.authService.updateWalletAndPoints(u.id, newBalance);
       this.notificationMsg.set(res.message);
     } else {
       this.notificationMsg.set(res.message);

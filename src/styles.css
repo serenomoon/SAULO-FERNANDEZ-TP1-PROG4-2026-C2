@@ -1,24 +1,24 @@
-/* Fuentes Lo-Fi Sci-Fi & Industrial Retro-Futurismo (Alien Nostromo Terminal) */
+/* fuentes lo-fi sci-fi e industrial retro-futurismo (alien nostromo terminal) */
 @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&family=Rajdhani:wght@600;700&display=swap');
 @import "@fortawesome/fontawesome-free/css/all.min.css";
 
-/* Ionic Core CSS */
+/* ionic core css */
 @import "@ionic/angular/css/core.css";
 
-/* Basic CSS for apps built with Ionic */
+/* css basico para apps de ionic */
 @import "@ionic/angular/css/normalize.css";
 @import "@ionic/angular/css/structure.css";
 @import "@ionic/angular/css/typography.css";
 @import "@ionic/angular/css/display.css";
 
-/* Optional CSS utils */
+/* utilidades css opcionales */
 @import "@ionic/angular/css/padding.css";
 @import "@ionic/angular/css/float-elements.css";
 @import "@ionic/angular/css/text-alignment.css";
 @import "@ionic/angular/css/text-transformation.css";
 @import "@ionic/angular/css/flex-utils.css";
 
-/* Tailwind CSS */
+/* tailwind css */
 @import 'tailwindcss';
 
 :root {
@@ -31,7 +31,7 @@
   --industrial-border: #263238;
 }
 
-/* Fix de Scroll Global y Estilos CRT Terminal */
+/* fix de scroll global y estilos crt terminal */
 html,
 body {
   background-color: var(--industrial-dark) !important;
@@ -52,7 +52,7 @@ body.modal-open {
   touch-action: none !important;
 }
 
-/* Scrollbar Industrial CRT */
+/* scrollbar industrial crt */
 ::-webkit-scrollbar {
   width: 10px;
 }
@@ -69,7 +69,7 @@ body.modal-open {
   box-shadow: 0 0 8px rgba(0, 255, 102, 0.4);
 }
 
-/* Layout Principal App (Estilo Nitehawk Cinema: Sidebar sticky que se mantiene visible al scrollear) */
+/* layout principal app (sidebar sticky visible al scrollear) */
 .app-layout {
   display: flex;
   width: 100%;
@@ -98,6 +98,7 @@ body.modal-open {
 @media (max-width: 991px) {
   .app-layout {
     flex-direction: column;
+    padding-top: 56px !important;
   }
   .app-sidebar {
     width: 100%;
@@ -107,23 +108,22 @@ body.modal-open {
   }
 }
 
-/* ==============================================================================
-   FIX GLOBAL: PANELES INFERIORES DE RESUMEN Y CHECKOUT (FOOTER DE FLUJO NORMAL AL FINAL DEL CONTENIDO)
-   ============================================================================== */
 .order-summary-panel {
   position: relative !important;
-  width: 100% !important;
   margin-top: 2.5rem !important;
   left: 0 !important;
   right: 0 !important;
   bottom: auto !important;
-  z-index: 10 !important;
+  background: #0d1114 !important;
+  border: 2px solid var(--industrial-border) !important;
+  border-left: 5px solid var(--terminal-green) !important;
+  box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.9) !important;
   border-radius: 4px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 
-/* ==============================================================================
-   FIX GLOBAL: CENTRADO PERFECTO DE MODALES FIJOS EN PANTALLA
-   ============================================================================== */
+/* fix global: centrado de modales fijos en pantalla */
 .modal-backdrop {
   position: fixed !important;
   top: 0 !important;
@@ -157,9 +157,7 @@ body.modal-open {
   margin: auto !important;
 }
 
-/* ==============================================================================
-   UNIFICACIÓN GLOBAL DE BANNERS Y NOTIFICACIONES
-   ============================================================================== */
+/* unificacion de banners y notificaciones */
 .success-toast,
 .notification-banner,
 .notification-banner-success {
@@ -182,4 +180,97 @@ body.modal-open {
   padding: 1rem 1.2rem !important;
   margin-bottom: 1.5rem !important;
   font-size: 0.9rem !important;
+}
+
+/* formato para impresion y exportacion pdf */
+@media print {
+  /* ocultar elementos irrelevantes para el pdf */
+  .app-sidebar,
+  .nav-bar-top,
+  .admin-tabs,
+  .export-actions-card,
+  .btn-seed-header,
+  .btn-print,
+  .btn-export,
+  .crt-screen-overlay,
+  .order-summary-panel,
+  footer {
+    display: none !important;
+  }
+
+  /* resetear lienzo global para papel pdf blanco */
+  html,
+  body,
+  .app-layout,
+  .app-main-content,
+  .cine-container,
+  .tab-content,
+  .reports-dashboard {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111827 !important;
+    font-family: 'Share Tech Mono', monospace, Arial, sans-serif !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+  }
+
+  /* estilos del encabezado institucional en pdf */
+  .terminal-header {
+    background: #f8fafc !important;
+    border: 2px solid #00ff66 !important;
+    border-left: 6px solid #00ff66 !important;
+    color: #0f172a !important;
+    padding: 1.25rem !important;
+    margin-bottom: 1.5rem !important;
+    box-shadow: none !important;
+  }
+
+  .terminal-title {
+    color: #059669 !important;
+    text-shadow: none !important;
+    font-size: 1.8rem !important;
+  }
+
+  .terminal-subtitle {
+    color: #4b5563 !important;
+  }
+
+  /* grilla de metricas corporativa en pdf */
+  .metrics-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 1rem !important;
+    margin-bottom: 1.5rem !important;
+  }
+
+  .metric-card {
+    background: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+    padding: 1rem !important;
+    border-radius: 4px !important;
+    box-shadow: none !important;
+  }
+
+  .metric-val {
+    font-size: 1.8rem !important;
+    font-weight: bold !important;
+    color: #059669 !important;
+  }
+
+  .metric-val.text-green { color: #059669 !important; }
+  .metric-val.text-cyan { color: #0284c7 !important; }
+  .metric-val.text-amber { color: #d97706 !important; }
+
+  .metric-lbl { color: #374151 !important; font-weight: bold !important; }
+  .metric-sub { color: #6b7280 !important; }
+
+  /* asegurar salto de pagina limpio */
+  @page {
+    margin: 1.5cm;
+    size: auto;
+  }
 }

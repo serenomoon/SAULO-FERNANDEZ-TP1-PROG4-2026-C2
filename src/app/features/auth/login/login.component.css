@@ -73,7 +73,7 @@
   font-size: 0.85rem;
 }
 
-/* Demo Fast Fill Bar */
+/* barra de accesos demo */
 .demo-quick-bar {
   background: #080a0c;
   border: 1px dashed var(--industrial-border);
@@ -111,7 +111,7 @@
   color: var(--terminal-amber);
 }
 
-/* Form inputs */
+/* inputs de formulario */
 .auth-form {
   margin-bottom: 1.5rem;
 }
@@ -182,7 +182,7 @@
   cursor: not-allowed;
 }
 
-/* OAuth Section */
+/* seccion oauth */
 .oauth-divider {
   display: flex;
   align-items: center;

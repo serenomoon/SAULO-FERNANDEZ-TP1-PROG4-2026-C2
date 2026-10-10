@@ -1,5 +1,5 @@
 <div class="cine-container">
-  <!-- Si NO está autenticado -->
+  <!-- si no esta autenticado -->
   <div *ngIf="!authService.isAuthenticated()" class="unauth-box">
     <header class="terminal-header">
       <h1 class="terminal-title">> ACCESO RESTRINGIDO</h1>
@@ -10,13 +10,13 @@
     </a>
   </div>
 
-  <!-- Si ESTÁ autenticado -->
+  <!-- si esta autenticado -->
   <main *ngIf="authService.isAuthenticated() && user" class="profile-layout">
     <div *ngIf="notificationMsg()" class="success-toast">
       <i class="fas fa-check-circle me-2"></i> {{ notificationMsg() }}
     </div>
 
-    <!-- Header Telemetría de Perfil -->
+    <!-- header telemetria de perfil -->
     <header class="profile-header">
       <div class="crt-screen-overlay"></div>
       <div class="header-top-bar">
@@ -48,9 +48,9 @@
       </div>
     </header>
 
-    <!-- Grilla de Telemetría: CLIENTE (Billetera + Puntos) -->
+    <!-- grilla de telemetria cliente -->
     <div *ngIf="user.role === 'cliente'" class="telemetry-grid">
-      <!-- Billetera Virtual -->
+      <!-- billetera virtual -->
       <div class="telemetry-card wallet-card">
         <div class="card-bracket top-l">+</div>
         <div class="card-bracket top-r">+</div>
@@ -65,20 +65,20 @@
         </div>
       </div>
 
-      <!-- Puntos de Fidelidad -->
+      <!-- puntos de fidelidad -->
       <div class="telemetry-card points-card">
         <div class="card-bracket top-l">+</div>
         <div class="card-bracket top-r">+</div>
 
         <span class="card-lbl"><i class="fas fa-star me-1"></i> PUNTOS ACUMULADOS (RN-07)</span>
-        <div class="card-val">{{ user.points || 1250 }} PTS</div>
+        <div class="card-val">{{ user.points ?? 0 }} PTS</div>
         <span class="card-subhint">Canjeables por Combos Candy Bar y Entradas VIP</span>
       </div>
     </div>
 
-    <!-- Grilla de Telemetría: EMPLEADO Y ADMIN (Legajo RRHH) -->
+    <!-- grilla de telemetria rrhh -->
     <div *ngIf="user.role === 'admin' || user.role === 'empleado'" class="telemetry-grid hr-grid">
-      <!-- Días de Vacaciones -->
+      <!-- dias de vacaciones -->
       <div class="telemetry-card hr-card">
         <div class="card-bracket top-l">+</div>
         <div class="card-bracket top-r">+</div>
@@ -87,7 +87,7 @@
         <span class="card-subhint">Legajo de personal WEYLAND-YUTANI</span>
       </div>
 
-      <!-- Grupo Sanguíneo -->
+      <!-- grupo sanguineo -->
       <div class="telemetry-card hr-card">
         <div class="card-bracket top-l">+</div>
         <div class="card-bracket top-r">+</div>
@@ -96,7 +96,7 @@
         <span class="card-subhint">Ficha Médica Corp. Expediente #{{ user.id }}</span>
       </div>
 
-      <!-- Color de Ojos / Biometría -->
+      <!-- color de ojos y biometria -->
       <div class="telemetry-card hr-card">
         <div class="card-bracket top-l">+</div>
         <div class="card-bracket top-r">+</div>
@@ -106,47 +106,49 @@
       </div>
     </div>
 
-    <!-- Navegación de Acceso Rápido por Rol -->
+    <!-- navegacion de acceso rapido por rol -->
     <section class="quick-nav-section">
       <h2 class="section-title">> ACCIONES Y NAVEGACIÓN DE TERMINAL</h2>
 
       <div class="nav-grid">
-        <!-- Tarjeta Admin Exclusiva -->
+        <!-- tarjeta admin exclusiva -->
         <a *ngIf="user.role === 'admin'" routerLink="/admin" class="nav-action-card admin-action">
           <i class="fas fa-user-shield action-icon admin-icon"></i>
           <span class="action-title text-red">PANEL DE CONTROL ADMIN</span>
           <span class="action-desc">Gestión de cartelera, salas, usuarios y auditoría general</span>
         </a>
 
-        <!-- Cartelera (Todas las funciones) -->
+        <!-- cartelera -->
         <a routerLink="/movies" class="nav-action-card">
           <i class="fas fa-film action-icon"></i>
           <span class="action-title">CARTELERA DE PELÍCULAS</span>
           <span class="action-desc">Proyecciones Láser 4D y programación de salas</span>
         </a>
 
-        <!-- Candy Bar -->
+        <!-- candy bar -->
         <a routerLink="/candy-bar" class="nav-action-card">
           <i class="fas fa-store action-icon"></i>
           <span class="action-title">CANDY BAR & PRODUCTOS</span>
           <span class="action-desc">Pochoclos, combos VIP y catálogo de confitería</span>
         </a>
 
-        <!-- Mis Películas y Reseñas (Cliente) -->
+        <!-- mis peliculas y resenas -->
         <a *ngIf="user.role === 'cliente'" routerLink="/my-movies" class="nav-action-card">
           <i class="fas fa-star action-icon text-amber"></i>
           <span class="action-title">MIS PELÍCULAS Y RESEÑAS</span>
           <span class="action-desc">Historial visual, puntuación de estrellas y comentarios</span>
         </a>
 
-        <!-- Ticket QR (Cliente) -->
-        <a *ngIf="user.role === 'cliente'" routerLink="/checkout" class="nav-action-card">
-          <i class="fas fa-ticket-alt action-icon"></i>
-          <span class="action-title">MI ÚLTIMO TICKET QR</span>
-          <span class="action-desc">Consultar e imprimir credencial de ingreso</span>
+        <!-- ticket qr -->
+        <a *ngIf="user.role === 'cliente'" [routerLink]="nextActiveTicket ? ['/checkout'] : ['/my-movies']" [queryParams]="nextActiveTicket ? { ticketId: nextActiveTicket.id } : null" class="nav-action-card">
+          <i class="fas fa-ticket-alt action-icon text-cyan"></i>
+          <span class="action-title" *ngIf="nextActiveTicket">MI PRÓXIMA ENTRADA ACTIVA (QR)</span>
+          <span class="action-title" *ngIf="!nextActiveTicket">HISTORIAL DE ENTRADAS</span>
+          <span class="action-desc" *ngIf="nextActiveTicket">> {{ nextActiveTicket.movieTitle }} | {{ nextActiveTicket.startTime }}</span>
+          <span class="action-desc" *ngIf="!nextActiveTicket">No tenés entradas activas pendientes. Ver historial de compras</span>
         </a>
 
-        <!-- Validador (Empleado) -->
+        <!-- validador empleado -->
         <a *ngIf="user.role === 'empleado'" routerLink="/admin" class="nav-action-card">
           <i class="fas fa-qrcode action-icon"></i>
           <span class="action-title">VALIDADOR DE ENTRADAS</span>
@@ -155,7 +157,7 @@
       </div>
     </section>
 
-    <!-- Sección de Cancelación de Compras y Reembolso (RN-11) para Clientes -->
+    <!-- seccion de cancelacion de compras -->
     <section *ngIf="user.role === 'cliente' && clientTickets.length > 0" class="quick-nav-section mt-4">
       <h2 class="section-title">> GESTIÓN DE TICKETS Y CANCELACIONES (RN-11)</h2>
       <p class="card-subhint mb-3">
@@ -176,12 +178,17 @@
             <span *ngIf="ticket.status === 'cancelled'" class="status-tag cancelled">
               <i class="fas fa-undo me-1"></i> CANCELADO & REEMBOLSADO
             </span>
-            <span *ngIf="ticket.status === 'used'" class="status-tag used">
-              <i class="fas fa-check me-1"></i> USADO EN SALA
+
+            <span *ngIf="ticket.isEntryValidated || ticket.status === 'used'" class="status-tag used">
+              <i class="fas fa-check-circle me-1"></i> USADO EN SALA
+            </span>
+
+            <span *ngIf="!ticket.isEntryValidated && ticket.status !== 'used' && ticket.status !== 'cancelled' && isTicketExpired(ticket)" class="status-tag expired">
+              <i class="fas fa-history me-1"></i> VENCIDO (NO INGRESADO)
             </span>
 
             <button 
-              *ngIf="ticket.status === 'active'" 
+              *ngIf="ticket.status === 'active' && !ticket.isEntryValidated && !isTicketExpired(ticket)" 
               class="btn-cancel-ticket" 
               (click)="cancelTicketAction(ticket)"
             >

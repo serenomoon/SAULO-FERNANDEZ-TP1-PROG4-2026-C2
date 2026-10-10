@@ -8,7 +8,7 @@
     </p>
   </header>
 
-  <!-- Buscador / Escáner simulado -->
+  <!-- buscador y escaner -->
   <div class="scanner-section">
     <div class="scanner-input-group">
       <i class="fas fa-qrcode search-icon"></i>
@@ -27,7 +27,7 @@
       </button>
     </div>
 
-    <!-- Acceso Rápido a Tickets de Prueba -->
+    <!-- acceso rapido a tickets de prueba -->
     <div class="quick-tickets">
       <span class="quick-lbl">TICKETS DEMO PARA PRUEBA RÁPIDA:</span>
       <button class="btn-quick" (click)="selectQuickTicket('TKT-VIP-8891')">
@@ -39,7 +39,7 @@
     </div>
   </div>
 
-  <!-- Animación de Escáner Óptico -->
+  <!-- animacion de escaner optico -->
   <div *ngIf="isScanningSim()" class="scanner-laser-box">
     <div class="laser-bar"></div>
     <div class="scanner-reticle">
@@ -48,13 +48,13 @@
     </div>
   </div>
 
-  <!-- Banner de Mensajes de Resultado -->
+  <!-- banner de resultados -->
   <div *ngIf="validationResultMsg()" class="result-toast" [class.success]="validationResultMsg()?.success" [class.danger]="!validationResultMsg()?.success">
     <i [class]="validationResultMsg()?.success ? 'fas fa-check-circle me-2' : 'fas fa-exclamation-triangle me-2'"></i>
     {{ validationResultMsg()?.text }}
   </div>
 
-  <!-- Detalle del Ticket Encontrado -->
+  <!-- detalle del ticket encontrado -->
   <div *ngIf="foundTicket() as ticket" class="ticket-result-card">
     <div class="card-bracket top-l">+</div>
     <div class="card-bracket top-r">+</div>
@@ -71,7 +71,7 @@
       </div>
     </div>
 
-    <!-- Información Técnica del Ticket -->
+    <!-- informacion tecnica del ticket -->
     <div class="ticket-info-grid">
       <div class="info-item">
         <span class="info-lbl">CLIENTE / ESPECTADOR:</span>
@@ -91,7 +91,7 @@
       </div>
     </div>
 
-    <!-- Items de Candy Bar -->
+    <!-- items de candy bar -->
     <div *ngIf="ticket.candyItems && ticket.candyItems.length > 0" class="candy-section">
       <h4 class="candy-title"><i class="fas fa-store me-1"></i> PRODUCTOS DE CANDY BAR INCLUIDOS:</h4>
       <ul class="candy-list">
@@ -109,7 +109,7 @@
       </div>
     </div>
 
-    <!-- Alerta de Reingreso Prohibido si ya fue usado -->
+    <!-- alerta de reingreso prohibido -->
     <div *ngIf="ticket.status === 'used' || ticket.isEntryValidated" class="warning-alert-used">
       <i class="fas fa-exclamation-triangle warning-icon"></i>
       <div>
@@ -118,7 +118,8 @@
       </div>
     </div>
 
-    <!-- Botón Principal de Validación de Entrada -->
+    <!-- boton principal de validacion -->
+    <div class="action-footer">
     <div class="action-footer">
       <button 
         *ngIf="ticket.status === 'active' && !ticket.isEntryValidated" 

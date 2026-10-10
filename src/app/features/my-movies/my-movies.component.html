@@ -1,5 +1,5 @@
 <div class="cine-container">
-  <!-- Header Historial de Películas Vistas -->
+  <!-- header historial de peliculas -->
   <header class="terminal-header">
     <div class="crt-screen-overlay"></div>
     <div class="header-top-bar">
@@ -20,13 +20,35 @@
     </div>
   </header>
 
-  <!-- Banner de Notificación -->
+  <!-- banner de notificacion -->
   <div *ngIf="notificationMsg()" class="success-toast">
     <i class="fas fa-check-circle me-2"></i> {{ notificationMsg() }}
   </div>
 
-  <!-- Galería Visual de Películas Vistas -->
+  <!-- galeria visual de peliculas -->
   <main class="my-movies-layout">
+    <!-- proximas entradas activas -->
+    <section *ngIf="upcomingTickets.length > 0" class="section-block mb-4">
+      <h2 class="section-title text-cyan">> 🎟️ TUS PRÓXIMAS ENTRADAS ACTIVAS ({{ upcomingTickets.length }})</h2>
+
+      <div class="tickets-cancel-list">
+        <div *ngFor="let tkt of upcomingTickets" class="ticket-cancel-item border-cyan">
+          <div class="tkt-info">
+            <span class="tkt-id text-cyan">TICKET ACTIVO: {{ tkt.id }}</span>
+            <strong class="tkt-movie">> {{ tkt.movieTitle | uppercase }}</strong>
+            <span class="tkt-detail"><i class="fas fa-door-open me-1"></i> {{ tkt.roomName }} | Horario: {{ tkt.startTime }}</span>
+            <span class="tkt-seats"><i class="fas fa-chair me-1"></i> Butacas: {{ tkt.seats.join(', ') }}</span>
+          </div>
+
+          <div class="tkt-actions">
+            <a [routerLink]="['/checkout']" [queryParams]="{ ticketId: tkt.id }" class="btn-view-qr-active">
+              <i class="fas fa-qrcode me-1"></i> VER TICKET & CÓDIGO QR
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="section-block">
       <h2 class="section-title">> PELÍCULAS REGISTRADAS EN TU HISTORIAL ({{ watchedMovies().length }})</h2>
 
@@ -52,7 +74,7 @@
             <h3 class="movie-title">{{ item.movieTitle | uppercase }}</h3>
             <span class="watch-date"><i class="far fa-calendar-alt me-1"></i> Función: {{ item.watchDate }}</span>
 
-            <!-- Estado de Reseña -->
+            <!-- estado de resena -->
             <div *ngIf="item.userReview as rev" class="existing-review-box">
               <div class="stars-row">
                 <i *ngFor="let s of getStarArray(rev.rating)" class="fas fa-star star-filled"></i>
@@ -75,7 +97,7 @@
       </div>
     </section>
 
-    <!-- Reseñas Públicas de la Comunidad VIP -->
+    <!-- resenas publicas -->
     <section class="section-block mt-4">
       <h2 class="section-title">> TODAS TUS RESEÑAS PUBLICADAS ({{ reviewsService.reviews().length }})</h2>
 
@@ -83,7 +105,10 @@
         <div *ngFor="let r of reviewsService.getReviewsForUser(currentUser?.id || '', currentUser?.email)" class="review-item-card">
           <div class="rev-header">
             <h4 class="rev-movie-name">{{ r.movieTitle | uppercase }}</h4>
-            <span class="rev-date">{{ r.createdAt }}</span>
+            <div class="rev-header-right">
+              <span class="rev-date me-2">{{ r.createdAt }}</span>
+              <button class="btn-delete-rev" (click)="deleteReview(r.id)" title="Eliminar esta reseña">[ ELIMINAR ]</button>
+            </div>
           </div>
           <div class="stars-row">
             <i *ngFor="let s of getStarArray(r.rating)" class="fas fa-star star-filled"></i>
@@ -95,7 +120,7 @@
     </section>
   </main>
 
-  <!-- MODAL PARA PUBLICAR / EDITAR RESEÑA CON ESTRELLAS -->
+  <!-- modal para publicar o editar resena -->
   <div *ngIf="selectedMovieForReview() as target" class="modal-backdrop" (click)="closeReviewModal()">
     <div class="modal-card" (click)="$event.stopPropagation()">
       <div class="card-bracket top-l">+</div>
@@ -104,7 +129,12 @@
       <h2 class="modal-title">> RESEÑA DE PELÍCULA</h2>
       <p class="modal-subtitle">Escribí tu opinión sobre: <strong>{{ target.movieTitle | uppercase }}</strong></p>
 
-      <!-- Selector Interactivo de Estrellas -->
+      <!-- mensaje de error en modal -->
+      <div *ngIf="modalErrorMsg()" class="modal-error-toast">
+        <i class="fas fa-exclamation-triangle"></i> {{ modalErrorMsg() }}
+      </div>
+
+      <!-- selector de estrellas -->
       <div class="star-rating-selector">
         <span class="selector-lbl">SELECCIONÁ TU CALIFICACIÓN:</span>
         <div class="stars-picker" (mouseleave)="clearHoverRating()">
@@ -119,21 +149,23 @@
         <span class="rating-badge-active">{{ hoverRating() || ratingInput() }} DE 5 ESTRELLAS</span>
       </div>
 
-      <!-- Comentario Escrito -->
+      <!-- comentario escrito -->
       <div class="form-group">
         <label class="form-label">[COMENTARIO Y CRÍTICA DEL ESPECTADOR]:</label>
         <textarea 
           class="terminal-textarea" 
-          [(ngModel)]="commentInput" 
+          [ngModel]="commentInput()" 
+          (ngModelChange)="commentInput.set($event)" 
           rows="4" 
           placeholder="Escribí tu reseña sobre los efectos, actuación, calidad de proyección y sonido..."
         ></textarea>
       </div>
 
       <div class="modal-actions">
-        <button class="btn-cancel" (click)="closeReviewModal()">[ CANCELAR ]</button>
-        <button class="btn-submit-review" (click)="submitReview()">
-          <i class="fas fa-paper-plane me-2"></i> PUBLICAR RESEÑA CORPORATIVA &gt;
+        <button class="btn-cancel" [disabled]="isSubmitting()" (click)="closeReviewModal()">[ CANCELAR ]</button>
+        <button class="btn-submit-review" [disabled]="isSubmitting()" (click)="submitReview()">
+          <i class="fas" [ngClass]="isSubmitting() ? 'fa-spinner fa-spin me-2' : 'fa-paper-plane me-2'"></i>
+          {{ isSubmitting() ? 'PUBLICANDO...' : 'PUBLICAR RESEÑA CORPORATIVA >' }}
         </button>
       </div>
     </div>

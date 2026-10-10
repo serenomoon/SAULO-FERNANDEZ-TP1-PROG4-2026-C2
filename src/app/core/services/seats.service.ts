@@ -13,15 +13,15 @@ export class SeatsService {
   readonly basePrice = signal<number>(4500);
   readonly showtimeId = signal<string>('');
 
-  // Butacas seleccionadas por el usuario
+  // butacas seleccionadas
   readonly selectedSeats = computed(() => 
     this.seats().filter(s => this.selectedSeatIds().includes(s.id))
   );
 
-  // Cantidad de entradas seleccionadas
+  // cantidad de entradas
   readonly ticketCount = computed(() => this.selectedSeatIds().length);
 
-  // Total acumulado considerando tarifas VIP (RN-16: +30% recargo)
+  // total acumulado
   readonly totalAmount = computed(() => {
     const base = this.basePrice();
     return this.selectedSeats().reduce((sum, seat) => {
@@ -29,50 +29,85 @@ export class SeatsService {
     }, 0);
   });
 
-  // Indica si la selección incluye butacas VIP (para mostrar advertencia tarifaria RN-16)
+  // indica si hay vip seleccionadas
   readonly hasVipSelection = computed(() => 
     this.selectedSeats().some(s => s.category === 'vip')
   );
 
-  /**
-   * Carga o genera el mapa de 20 filas (A a T) para la función especificada
-   */
+  // cargo o genero el mapa de butacas
   async loadSeatMap(showtimeId: string, baseTicketPrice: number): Promise<void> {
     this.showtimeId.set(showtimeId);
     this.basePrice.set(baseTicketPrice);
     this.selectedSeatIds.set([]);
 
+    // 1. genero la grilla completa
+    this.generateFullSeatMap(baseTicketPrice);
+
+    const occupiedSet = new Set<string>();
+
+    // 2. consulto la tabla seats en supabase
     try {
-      // Intenta consultar la tabla `seats` en Supabase para obtener el estado en tiempo real
       const { data, error } = await this.supabase.api
         .from('seats')
-        .select('*')
-        .eq('showtime_id', showtimeId);
+        .select('*');
 
       if (!error && data && data.length > 0) {
-        const mappedFromDb: Seat[] = data.map(item => ({
-          id: item.id,
-          row: item.row as SeatRow,
-          number: item.number,
-          columnBlock: item.column_block || 2,
-          category: item.category as SeatCategory,
-          status: item.status as SeatStatus,
-          priceModifier: item.price_modifier || (item.category === 'vip' ? 1.3 : 1.0)
-        }));
-        this.seats.set(mappedFromDb);
-        return;
+        for (const item of data) {
+          const seatRow = item.seat_row || item.row;
+          const seatNum = item.number;
+          if (seatRow && seatNum) {
+            const key = `${seatRow}-${seatNum}`.toUpperCase();
+            // si coincide la funcion o si la fila esta cargada como ocupada
+            const isMatchShowtime = item.showtime_id === showtimeId || (showtimeId && showtimeId.includes(item.showtime_id));
+            if (isMatchShowtime || item.status === 'ocupada' || item.status === 'restringida') {
+              occupiedSet.add(key);
+            }
+          }
+        }
       }
+    } catch (e) {
+      console.warn('Advertencia al consultar tabla seats en DB:', e);
+    }
 
-      // Si no existen butacas cargadas en la BD para esa función, genera la grilla completa
-      this.generateFullSeatMap(baseTicketPrice);
-    } catch {
-      this.generateFullSeatMap(baseTicketPrice);
+    // 3. sincronizo con tickets vendidos
+    try {
+      const { data: ticketsData } = await this.supabase.api
+        .from('tickets')
+        .select('seats_json, showtime_id')
+        .neq('status', 'cancelled');
+
+      if (ticketsData && ticketsData.length > 0) {
+        for (const t of ticketsData) {
+          const seatList: any[] = t.seats_json || [];
+          for (const s of seatList) {
+            const rawStr = typeof s === 'string' ? s : (s.id || `${s.row}-${s.number}`);
+            const match = rawStr.match(/([A-Z])-?(\d+)/i);
+            if (match) {
+              occupiedSet.add(`${match[1]}-${match[2]}`.toUpperCase());
+            } else if (rawStr) {
+              occupiedSet.add(rawStr.trim().toUpperCase());
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Error al sincronizar las butacas vendidas desde DB:', e);
+    }
+
+    // 4. marco las ocupadas
+    if (occupiedSet.size > 0) {
+      const updated = this.seats().map(seat => {
+        const seatKey = `${seat.row}-${seat.number}`.toUpperCase();
+        if (occupiedSet.has(seatKey) || occupiedSet.has(seat.id.toUpperCase())) {
+          return { ...seat, status: 'ocupada' as SeatStatus };
+        }
+        return seat;
+      });
+      this.seats.set(updated);
     }
   }
 
-  /**
-   * Alterna la selección de una butaca
-   */
+  // selecciono o deselecciono una butaca
   toggleSeat(seatId: string): void {
     const target = this.seats().find(s => s.id === seatId);
     if (!target || target.status === 'ocupada' || target.status === 'restringida') {
@@ -83,7 +118,7 @@ export class SeatsService {
     if (currentSelected.includes(seatId)) {
       this.selectedSeatIds.set(currentSelected.filter(id => id !== seatId));
     } else {
-      // Máximo 10 entradas por transacción
+      // maximo 10 entradas por compra
       if (currentSelected.length >= 10) {
         alert('Límite de 10 entradas por reserva alcanzado.');
         return;
@@ -92,16 +127,12 @@ export class SeatsService {
     }
   }
 
-  /**
-   * Limpia las butacas seleccionadas
-   */
+  // limpio la seleccion
   clearSelection(): void {
     this.selectedSeatIds.set([]);
   }
 
-  /**
-   * Genera el mapa completo de 20 filas (A a T) con 3 bloques
-   */
+  // genero el mapa completo
   private generateFullSeatMap(baseTicketPrice: number): void {
     const rows: SeatRow[] = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T'];
     const generated: Seat[] = [];
@@ -118,21 +149,97 @@ export class SeatsService {
         if (n <= 4) block = 1;
         else if (n > count - 4) block = 3;
 
-        // Simula algunas butacas ocupadas previamente de forma determinista para la prueba
-        const isOccupied = (rowIdx * 7 + n) % 11 === 0 && !isAccessible;
-
         generated.push({
           id: `${row}-${n}`,
           row,
           number: n,
           columnBlock: block,
           category,
-          status: isOccupied ? 'ocupada' : 'disponible',
+          status: 'disponible',
           priceModifier
         });
       }
     });
 
     this.seats.set(generated);
+  }
+
+  // marco las butacas como ocupadas en la bd
+  async markSeatsAsOccupiedInDb(showtimeId: string, seatList: any[]): Promise<void> {
+    if (!seatList || seatList.length === 0) return;
+
+    // busca el uuid si el id de funcion vino armado a mano
+    let validShowtimeId = showtimeId;
+    const uuidMatch = showtimeId.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+    if (uuidMatch) {
+      validShowtimeId = uuidMatch[0];
+    } else {
+      try {
+        const { data: stFirst } = await this.supabase.api
+          .from('showtimes')
+          .select('id')
+          .limit(1)
+          .maybeSingle();
+        if (stFirst?.id) {
+          validShowtimeId = stFirst.id;
+        }
+      } catch (e) {
+        console.warn('Error resolviendo showtime_id:', e);
+      }
+    }
+
+    try {
+      const payloads: any[] = [];
+
+      for (const s of seatList) {
+        const rawStr = typeof s === 'string' ? s : (s.id || `${s.row}-${s.number}`);
+        const match = rawStr.match(/([A-Z])-?(\d+)/i);
+
+        let rowStr = '';
+        let numVal = 0;
+
+        if (match) {
+          rowStr = match[1].toUpperCase();
+          numVal = parseInt(match[2], 10);
+        } else if (s.row && s.number) {
+          rowStr = String(s.row).toUpperCase();
+          numVal = parseInt(s.number, 10);
+        }
+
+        if (rowStr && numVal > 0) {
+          const isVip = rowStr === 'R' || rowStr === 'S' || rowStr === 'T';
+          const isAccessible = rowStr === 'J' || rowStr === 'K';
+          const category = isVip ? 'vip' : (isAccessible ? 'accessible' : 'standard');
+          
+          let block = 2;
+          if (numVal <= 4) block = 1;
+          else if (numVal > 24) block = 3;
+
+          payloads.push({
+            showtime_id: validShowtimeId,
+            seat_row: rowStr,
+            number: numVal,
+            column_block: block,
+            category,
+            status: 'ocupada',
+            price_modifier: isVip ? 1.3 : 1.0
+          });
+        }
+      }
+
+      if (payloads.length > 0) {
+        const { error } = await this.supabase.api
+          .from('seats')
+          .upsert(payloads, { onConflict: 'showtime_id, seat_row, number' });
+
+        if (error) {
+          console.warn('Error haciendo upsert en tabla seats:', error);
+        } else {
+          console.log('✅ Butacas marcadas correctamente como OCUPADAS en public.seats:', payloads);
+        }
+      }
+    } catch (err) {
+      console.warn('Excepción guardando butacas ocupadas en DB:', err);
+    }
   }
 }

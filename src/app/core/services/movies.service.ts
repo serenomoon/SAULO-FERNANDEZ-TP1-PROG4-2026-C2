@@ -27,14 +27,14 @@ export class MoviesService {
   readonly selectedGenre = signal<string>('todos');
   readonly selectedRating = signal<number | 'todos'>('todos');
 
-  // Categorías de géneros disponibles extraídos dinámicamente
+  // generos disponibles
   readonly availableGenres = computed(() => {
     const set = new Set<string>();
     this.movies().forEach(m => m.genres?.forEach(g => set.add(g)));
     return Array.from(set);
   });
 
-  // Lista filtrada en tiempo real según búsqueda, género y clasificación etaria
+  // lista filtrada por busqueda genero y edad
   readonly filteredMovies = computed(() => {
     let list = this.movies();
     const term = this.searchTerm().toLowerCase().trim();
@@ -60,9 +60,7 @@ export class MoviesService {
     this.fetchMovies();
   }
 
-  /**
-   * Consulta directa y exclusiva a la tabla `movies` en Supabase DB
-   */
+  // traigo las peliculas desde supabase
   async fetchMovies(): Promise<void> {
     try {
       this.isLoading.set(true);

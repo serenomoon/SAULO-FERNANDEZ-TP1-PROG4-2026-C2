@@ -1,4 +1,4 @@
-<!-- Header Mobile Top bar (para pantallas pequeñas < 992px) -->
+<!-- header mobile top bar -->
 <div class="mobile-header-bar">
   <a routerLink="/movies" (click)="closeMobileMenu()" class="mobile-brand">
     <span class="brand-nostromo-short">NOSTROMO CINEMA</span>
@@ -8,12 +8,12 @@
   </button>
 </div>
 
-<!-- Left Sidebar Navigation Menu (Estilo Nitehawk Cinema + Retro-Futurismo Weyland-Yutani) -->
+<!-- left sidebar nav menu -->
 <aside class="sidebar-nav" [class.mobile-open]="isMobileMenuOpen()">
   <div class="laser-scanner-line"></div>
 
   <div class="sidebar-container">
-    <!-- Top Section: Branding & Logo -->
+    <!-- top section branding y logo -->
     <div class="sidebar-top">
       <a routerLink="/movies" (click)="closeMobileMenu()" class="nav-brand" title="NOSTROMO CINEMA - USCSS 180286">
         <div class="nostromo-logo-wrapper">
@@ -44,13 +44,13 @@
         </div>
       </a>
 
-      <!-- Selector de Ubicación / Nave Estilo Nitehawk -->
+      <!-- selector de ubicacion -->
       <div class="location-badge">
         <span class="loc-text">SECTOR 7 // DOCKING BAY 4</span>
       </div>
     </div>
 
-    <!-- Middle Section: Menú de Navegación Vertical -->
+    <!-- middle section menu de navegacion -->
     <nav class="sidebar-menu">
       <div class="menu-section-label">[ NAVEGACIÓN ]</div>
 
@@ -64,17 +64,17 @@
         <span class="nav-text">CANDY BAR & MENÚ</span>
       </a>
 
-      @if (authService.isAuthenticated()) {
+      @if (authService.isAuthenticated() && authService.currentUser()?.role === 'cliente') {
       <a routerLink="/my-movies" routerLinkActive="active" (click)="closeMobileMenu()" class="nav-item">
         <i class="fas fa-film nav-icon"></i>
         <span class="nav-text">MIS ENTRADAS</span>
       </a>
       }
 
-      @if (authService.isAdmin()) {
+      @if (authService.isEmpleado()) {
       <a routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()" class="nav-item admin-badge">
-        <i class="fas fa-user-shield nav-icon"></i>
-        <span class="nav-text">PANEL ADMIN</span>
+        <i class="fas" [ngClass]="authService.isAdmin() ? 'fa-user-shield' : 'fa-qrcode'" class="nav-icon"></i>
+        <span class="nav-text">{{ authService.isAdmin() ? 'PANEL ADMIN' : 'VALIDADOR DE ENTRADAS' }}</span>
       </a>
       }
 
@@ -99,7 +99,7 @@
       }
     </nav>
 
-    <!-- Bottom Section: Telemetría, Footer & Social links -->
+    <!-- bottom section telemetria y footer -->
     <div class="sidebar-footer">
       <div class="telemetry-box">
         <div class="status-indicator">
@@ -117,5 +117,5 @@
   </div>
 </aside>
 
-<!-- Overlay para cerrar menú móvil al tocar el fondo -->
+<!-- overlay para cerrar menu movil -->
 <div *ngIf="isMobileMenuOpen()" (click)="closeMobileMenu()" class="mobile-overlay"></div>

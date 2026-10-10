@@ -52,7 +52,7 @@ export class QrValidatorComponent {
 
     setTimeout(async () => {
       this.isScanningSim.set(false);
-      // Auto-selecciona ticket demo para prueba
+      // selecciona un ticket demo para probar
       this.searchInput.set('TKT-VIP-8891');
       await this.searchTicket();
     }, 1500);

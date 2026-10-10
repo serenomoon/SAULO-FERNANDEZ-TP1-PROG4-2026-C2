@@ -10,11 +10,11 @@ export class AuthService {
   private supabase = inject(SupabaseService);
   private router = inject(Router);
 
-  // Signals de estado del usuario
+  // signals de estado del usuario
   readonly currentUser = signal<UserProfile | null>(null);
   readonly isLoading = signal<boolean>(true);
 
-  // Signals computados para roles y autenticación
+  // signals computados para roles
   readonly isAuthenticated = computed(() => !!this.currentUser());
   readonly isAdmin = computed(() => this.currentUser()?.role === 'admin');
   readonly isEmpleado = computed(() => 
@@ -27,28 +27,25 @@ export class AuthService {
     this.authInitPromise = this.initAuth();
   }
 
-  /**
-   * Garantiza que la inicialización asíncrona de autenticación haya finalizado
-   */
+  // garantizo que la inicializacion haya finalizado
   async ensureInitialized(): Promise<void> {
     if (this.authInitPromise) {
       await this.authInitPromise;
     }
   }
 
-  /**
-   * Inicializa la autenticación recuperando el usuario guardado y validando la sesión de Supabase
-   */
+  // inicializo autenticacion
   private async initAuth(): Promise<void> {
-    // 1. Cargar inmediatamente desde localStorage para evitar parpadeos y pérdidas de estado en F5
+    // limpio residuos legacy de localstorage
     if (typeof window !== 'undefined' && window.localStorage) {
-      const savedUser = localStorage.getItem('cinevip_user');
-      if (savedUser) {
-        try {
-          this.currentUser.set(JSON.parse(savedUser));
-        } catch (e) {
-          localStorage.removeItem('cinevip_user');
-        }
+      try {
+        Object.keys(localStorage).forEach(key => {
+          if (key.startsWith('cinevip_')) {
+            localStorage.removeItem(key);
+          }
+        });
+      } catch (e) {
+        console.warn('No se pudo limpiar localStorage:', e);
       }
     }
 
@@ -73,33 +70,50 @@ export class AuthService {
     });
   }
 
-  /**
-   * Helper para actualizar el signal y la persistencia en localStorage
-   */
+  // actualizo el usuario en memoria
   setCurrentUser(profile: UserProfile | null): void {
     this.currentUser.set(profile);
-    if (typeof window !== 'undefined' && window.localStorage) {
-      if (profile) {
-        localStorage.setItem('cinevip_user', JSON.stringify(profile));
-      } else {
-        localStorage.removeItem('cinevip_user');
-      }
-    }
   }
 
-  /**
-   * Carga el perfil completo del usuario desde la tabla `profiles` de Supabase
-   */
+  // cargo el perfil desde la tabla profiles
   async loadUserProfile(userId: string): Promise<UserProfile | null> {
     try {
       this.isLoading.set(true);
-      const { data, error } = await this.supabase.api
+      let { data, error } = await this.supabase.api
         .from('profiles')
         .select('*')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
 
-      if (error || !data) {
+      if (!data) {
+        // intento obtener de metadatos de auth
+        const { data: authUser } = await this.supabase.api.auth.getUser();
+        if (authUser?.user && authUser.user.id === userId) {
+          const meta: Record<string, any> = authUser.user.user_metadata || {};
+          const metaEmail = authUser.user.email || '';
+          const metaFirstName = meta['first_name'] || (metaEmail ? metaEmail.split('@')[0] : 'Cliente');
+          const metaLastName = meta['last_name'] || '';
+
+          const newProfilePayload: any = {
+            id: userId,
+            email: metaEmail,
+            first_name: metaFirstName,
+            last_name: metaLastName,
+            birth_date: '1995-01-01',
+            blood_type: 'O+',
+            eye_color: 'Castaño',
+            vacation_days_per_year: 15,
+            role: meta['role'] || 'cliente',
+            points: 500,
+            wallet_balance: 25000
+          };
+
+          await this.supabase.api.from('profiles').upsert(newProfilePayload);
+          data = newProfilePayload;
+        }
+      }
+
+      if (!data) {
         console.error('Error al cargar perfil:', error);
         return this.currentUser();
       }
@@ -122,7 +136,7 @@ export class AuthService {
         vacationDaysPerYear: data.vacation_days_per_year,
         role: userRole,
         points: data.points,
-        walletBalance: parseFloat(data.wallet_balance),
+        walletBalance: parseFloat(data.wallet_balance || '0'),
         avatarUrl: data.avatar_url,
         createdAt: data.created_at
       };
@@ -137,9 +151,42 @@ export class AuthService {
     }
   }
 
-  /**
-   * Registro de nuevo cliente con metadatos
-   */
+  // actualizo billetera y puntos en supabase
+  async updateWalletAndPoints(userId: string, newWalletBalance: number, newPoints?: number): Promise<boolean> {
+    try {
+      const payload: any = {
+        wallet_balance: newWalletBalance
+      };
+      if (newPoints !== undefined) {
+        payload.points = newPoints;
+      }
+
+      const { error } = await this.supabase.api
+        .from('profiles')
+        .update(payload)
+        .eq('id', userId);
+
+      if (error) {
+        console.error('Error al actualizar billetera en Supabase DB:', error);
+      }
+
+      // actualizo la senial en memoria
+      const current = this.currentUser();
+      if (current && current.id === userId) {
+        this.currentUser.set({
+          ...current,
+          walletBalance: newWalletBalance,
+          points: newPoints !== undefined ? newPoints : current.points
+        });
+      }
+      return !error;
+    } catch (err) {
+      console.error('Excepción actualizando billetera en Supabase DB:', err);
+      return false;
+    }
+  }
+
+  // registro nuevo cliente
   async signUp(email: string, pass: string, firstName: string, lastName: string) {
     const { data, error } = await this.supabase.api.auth.signUp({
       email,
@@ -157,9 +204,7 @@ export class AuthService {
     return data;
   }
 
-  /**
-   * Inicio de sesión con correo y contraseña, con auto-registro transparente para usuarios demo
-   */
+  // inicio de sesion con email y password
   async signIn(email: string, pass: string) {
     try {
       const { data, error } = await this.supabase.api.auth.signInWithPassword({
@@ -173,7 +218,7 @@ export class AuthService {
       }
       return data;
     } catch (err: any) {
-      // Si es una cuenta demo y falla el login, la registramos limpiamente por API
+      // si es cuenta demo y falla el login la creo por api
       if (email.includes('@weyland-yutani.com')) {
         const role: UserRole = email.startsWith('weyland') ? 'admin' : (email.startsWith('bishop') ? 'empleado' : 'cliente');
         const firstName = email.startsWith('weyland') ? 'Peter' : (email.startsWith('bishop') ? 'Bishop' : 'Ellen');
@@ -192,7 +237,7 @@ export class AuthService {
         });
 
         if (!signUpErr && signUpData.user) {
-          // Guardar perfil en la tabla public.profiles
+          // guardo perfil en tabla profiles
           await this.supabase.api.from('profiles').upsert({
             id: signUpData.user.id,
             email,
@@ -211,7 +256,7 @@ export class AuthService {
           return signUpData;
         }
 
-        // Si la cuenta demo ya existía pero falló la contraseña o el login de Supabase, asignamos el perfil demo salvado en localStorage
+        // si falla asigno el perfil demo local en memoria
         const demoProfile: UserProfile = {
           id: role === 'admin' ? 'user-weyland-3' : (role === 'empleado' ? 'user-bishop-2' : 'user-ripley-1'),
           email,
@@ -234,9 +279,7 @@ export class AuthService {
     }
   }
 
-  /**
-   * Iniciar sesión con proveedor OAuth (Google o GitHub)
-   */
+  // inicio de sesion con oauth
   async signInWithOAuth(provider: 'google' | 'github') {
     const { data, error } = await this.supabase.api.auth.signInWithOAuth({
       provider,
@@ -249,9 +292,7 @@ export class AuthService {
     return data;
   }
 
-  /**
-   * Cerrar sesión
-   */
+  // cierro sesion
   async signOut(): Promise<void> {
     await this.supabase.api.auth.signOut();
     this.setCurrentUser(null);

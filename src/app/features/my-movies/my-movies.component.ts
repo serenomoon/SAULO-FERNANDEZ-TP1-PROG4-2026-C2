@@ -10,6 +10,11 @@ import { MoviesService } from '../../core/services/movies.service';
 import { MovieReview } from '../../core/models/review.model';
 import { Movie } from '../../core/models/movie.model';
 
+function isUuid(str?: string): boolean {
+  if (!str) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
+}
+
 interface WatchedMovieItem {
   movieId: string;
   movieTitle: string;
@@ -34,17 +39,43 @@ export class MyMoviesComponent implements OnInit {
   readonly watchedMovies: WritableSignal<WatchedMovieItem[]> = signal<WatchedMovieItem[]>([]);
   readonly selectedMovieForReview: WritableSignal<WatchedMovieItem | null> = signal<WatchedMovieItem | null>(null);
 
-  // Review Form
+  // formulario de resena
   readonly ratingInput: WritableSignal<number> = signal<number>(5);
   readonly hoverRating: WritableSignal<number> = signal<number>(0);
   readonly commentInput: WritableSignal<string> = signal<string>('');
   readonly notificationMsg: WritableSignal<string | null> = signal<string | null>(null);
+  readonly modalErrorMsg: WritableSignal<string | null> = signal<string | null>(null);
+  readonly isSubmitting: WritableSignal<boolean> = signal<boolean>(false);
 
   get currentUser() {
     return this.authService.currentUser();
   }
 
-  ngOnInit(): void {
+  get upcomingTickets() {
+    const user = this.currentUser;
+    if (!user) return [];
+    const userFirstName = user.firstName?.trim().toLowerCase();
+    const userLastName = user.lastName?.trim().toLowerCase();
+    const userEmail = user.email?.trim().toLowerCase();
+
+    return this.ticketsService.tickets().filter(t => {
+      const cName = (t.customerName || '').trim().toLowerCase();
+      const matchesEmail = Boolean(userEmail && cName.includes(userEmail));
+      const matchesFirstName = Boolean(userFirstName && userFirstName.length > 1 && cName.includes(userFirstName));
+      const matchesLastName = Boolean(userLastName && userLastName.length > 1 && cName.includes(userLastName));
+      const isUserMatch = matchesEmail || matchesFirstName || matchesLastName;
+
+      const isActive = t.status !== 'cancelled' && !t.isEntryValidated && t.status !== 'used';
+      const isNotExpired = !t.startTime || (new Date(t.startTime).getTime() > Date.now() - 2.5 * 60 * 60 * 1000);
+      const isMovie = t.movieTitle && !t.movieTitle.toUpperCase().includes('CANDY BAR') && !t.movieTitle.toUpperCase().includes('CONFITERÍA');
+
+      return Boolean(isUserMatch && isActive && isNotExpired && isMovie);
+    });
+  }
+
+  async ngOnInit(): Promise<void> {
+    await this.ticketsService.fetchTicketsFromSupabase();
+    await this.reviewsService.fetchReviews();
     this.loadUserWatchedHistory();
   }
 
@@ -52,17 +83,31 @@ export class MyMoviesComponent implements OnInit {
     const user = this.currentUser;
     if (!user) return;
 
-    // 1. Obtener tickets del usuario
-    const userTickets = this.ticketsService.tickets().filter(t => 
-      t.customerName?.toLowerCase().includes(user.firstName.toLowerCase()) || 
-      t.customerName?.toLowerCase().includes(user.email.toLowerCase())
-    );
+    const userFirstName = user.firstName?.trim().toLowerCase();
+    const userLastName = user.lastName?.trim().toLowerCase();
+    const userEmail = user.email?.trim().toLowerCase();
 
-    // 2. Mapear a películas vistas de forma única
+    // 1. busca tickets del usuario validados por el empleado en sala
+    // saca las compras del candy (no son pelis)
+    const userTickets = this.ticketsService.tickets().filter(t => {
+      const cName = (t.customerName || '').trim().toLowerCase();
+      
+      const matchesEmail = Boolean(userEmail && cName.includes(userEmail));
+      const matchesFirstName = Boolean(userFirstName && userFirstName.length > 1 && cName.includes(userFirstName));
+      const matchesLastName = Boolean(userLastName && userLastName.length > 1 && cName.includes(userLastName));
+
+      const isUserMatch = matchesEmail || matchesFirstName || matchesLastName;
+      const isValidated = Boolean(t.isEntryValidated || t.status === 'used');
+      const isMovie = t.movieTitle && !t.movieTitle.toUpperCase().includes('CANDY BAR') && !t.movieTitle.toUpperCase().includes('CONFITERÍA');
+
+      return Boolean(isUserMatch && isValidated && isMovie);
+    });
+
+    // 2. agrupa por peli vista
     const watchedMap = new Map<string, WatchedMovieItem>();
 
     for (const t of userTickets) {
-      // Intentar vincular con catálogo para obtener poster exacto
+      // busca en el catalogo para sacar el poster exacto
       const foundMovie = this.moviesService.movies().find(m => 
         m.title.toLowerCase() === t.movieTitle.toLowerCase() || 
         t.movieTitle.toLowerCase().includes(m.title.toLowerCase())
@@ -81,8 +126,8 @@ export class MyMoviesComponent implements OnInit {
       }
     }
 
-    // Si es demo de Ripley y no hay tickets creados aún, agregar semilla demo
-    if (watchedMap.size === 0 && (user.email === 'ripley@weyland-yutani.com' || user.role === 'cliente')) {
+    // si es ripley y no tiene tickets todavia, mete datos de prueba
+    if (watchedMap.size === 0 && user.email === 'ripley@weyland-yutani.com') {
       watchedMap.set('alien-1979', {
         movieId: 'alien-1979',
         movieTitle: 'Alien: El Octavo Pasajero',
@@ -97,10 +142,14 @@ export class MyMoviesComponent implements OnInit {
       });
     }
 
-    // 3. Vincular reseñas existentes
+    // 3. vincula resenas ya hechas por id o titulo
     const userReviews = this.reviewsService.getReviewsForUser(user.id, user.email);
     const itemList: WatchedMovieItem[] = Array.from(watchedMap.values()).map(item => {
-      const existing = userReviews.find(r => r.movieId === item.movieId);
+      const targetTitleNorm = item.movieTitle.trim().toLowerCase();
+      const existing = userReviews.find(r => 
+        (r.movieId && isUuid(item.movieId) && r.movieId === item.movieId) ||
+        (r.movieTitle && r.movieTitle.trim().toLowerCase() === targetTitleNorm)
+      );
       return {
         ...item,
         userReview: existing
@@ -112,6 +161,8 @@ export class MyMoviesComponent implements OnInit {
 
   openReviewModal(item: WatchedMovieItem): void {
     this.selectedMovieForReview.set(item);
+    this.modalErrorMsg.set(null);
+    this.isSubmitting.set(false);
     if (item.userReview) {
       this.ratingInput.set(item.userReview.rating);
       this.commentInput.set(item.userReview.comment);
@@ -123,6 +174,8 @@ export class MyMoviesComponent implements OnInit {
 
   closeReviewModal(): void {
     this.selectedMovieForReview.set(null);
+    this.modalErrorMsg.set(null);
+    this.isSubmitting.set(false);
   }
 
   setRating(stars: number): void {
@@ -142,10 +195,17 @@ export class MyMoviesComponent implements OnInit {
     const user = this.currentUser;
 
     if (!item || !user) return;
+
     if (!this.commentInput().trim()) {
-      this.notificationMsg.set('POR FAVOR ESCRIBÍ UN COMENTARIO PARA TU RESEÑA.');
+      this.modalErrorMsg.set('⚠️ POR FAVOR ESCRIBÍ UN COMENTARIO PARA TU RESEÑA.');
       return;
     }
+
+    this.isSubmitting.set(true);
+    this.modalErrorMsg.set(null);
+
+    const userDisplayName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || 
+      (user.email.includes('@') ? user.email.split('@')[0] : user.email);
 
     const reviewPayload: MovieReview = {
       id: item.userReview ? item.userReview.id : 'rev-' + Date.now(),
@@ -153,21 +213,32 @@ export class MyMoviesComponent implements OnInit {
       movieTitle: item.movieTitle,
       posterUrl: item.posterUrl,
       userId: user.id,
+      userName: userDisplayName,
       userEmail: user.email,
       rating: this.ratingInput(),
       comment: this.commentInput().trim(),
       createdAt: ''
     };
 
-    await this.reviewsService.saveReview(reviewPayload);
-    this.notificationMsg.set(`¡RESEÑA DE "${item.movieTitle}" PUBLICADA CON ÉXITO!`);
-    this.closeReviewModal();
-    this.loadUserWatchedHistory();
+    const success = await this.reviewsService.saveReview(reviewPayload);
+    this.isSubmitting.set(false);
 
-    setTimeout(() => this.notificationMsg.set(null), 3500);
+    if (success) {
+      this.notificationMsg.set(`¡RESEÑA DE "${item.movieTitle}" PUBLICADA CON ÉXITO!`);
+      this.closeReviewModal();
+      this.loadUserWatchedHistory();
+      setTimeout(() => this.notificationMsg.set(null), 4000);
+    } else {
+      this.modalErrorMsg.set('❌ ERROR AL GUARDAR EN BASE DE DATOS. INTENTÁ NUEVAMENTE.');
+    }
   }
 
   getStarArray(rating: number): number[] {
     return Array(rating).fill(1);
+  }
+
+  async deleteReview(id: string): Promise<void> {
+    await this.reviewsService.deleteReview(id);
+    this.loadUserWatchedHistory();
   }
 }
