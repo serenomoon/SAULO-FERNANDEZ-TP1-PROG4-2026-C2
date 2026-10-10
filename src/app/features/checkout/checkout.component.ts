@@ -173,19 +173,26 @@ export class CheckoutComponent implements OnInit {
     const user = this.authService.currentUser();
     const userEmail = user?.email?.toLowerCase().trim();
 
-    // 1. buscar en canjes de sesion
+    // 1. buscar en canjes de sesion solo vouchers de entradas (excluir candy/gaseosa/pochoclos)
     const inMemory = this.authService.redemptions()
-      .filter(r => r.rewardName.toLowerCase().includes('entrada') || r.rewardName.toLowerCase().includes('4d') || r.rewardName.toLowerCase().includes('vip'))
+      .filter(r => {
+        const name = r.rewardName.toLowerCase();
+        const isEntry = name.includes('entrada') || name.includes('2d') || name.includes('3d') || name.includes('4d') || name.includes('ticket');
+        const isCandy = name.includes('gaseosa') || name.includes('pochoclos') || name.includes('nacho') || name.includes('combo') || name.includes('dip');
+        return isEntry && !isCandy;
+      })
       .map(r => ({ id: r.id, name: r.rewardName }));
 
     // 2. buscar en tickets/vouchers guardados en Supabase
     const fromTickets = this.ticketsService.tickets()
       .filter(t => {
         const isOwner = userEmail ? (t.customerName && t.customerName.toLowerCase().includes(userEmail)) : true;
-        const isVoucher = (t.id && t.id.toUpperCase().startsWith('VOUCHER')) ||
-          (t.movieTitle && (t.movieTitle.toUpperCase().includes('RECOMPENSA') || t.movieTitle.toUpperCase().includes('ENTRADA')));
+        const title = (t.movieTitle || '').toLowerCase();
+        const isVoucher = (t.id && t.id.toUpperCase().startsWith('VOUCHER')) || title.includes('recompensa') || title.includes('entrada') || title.includes('voucher');
+        const isEntry = title.includes('entrada') || title.includes('2d') || title.includes('3d') || title.includes('4d') || title.includes('ticket');
+        const isCandy = title.includes('gaseosa') || title.includes('pochoclos') || title.includes('nacho') || title.includes('combo') || title.includes('dip');
         const isUnused = t.status !== 'cancelled' && t.status !== 'used' && !t.isEntryValidated;
-        return isOwner && isVoucher && isUnused;
+        return isOwner && isVoucher && isEntry && !isCandy && isUnused;
       })
       .map(t => ({ id: t.id, name: t.movieTitle }));
 
@@ -229,16 +236,39 @@ export class CheckoutComponent implements OnInit {
         return;
       }
 
-      // calcula el descuento equivalente a 1 entrada VIP (aplica sobre el asiento de mayor valor VIP seleccionada)
       const seats = this.seatsService.selectedSeats();
       const seatPrices = seats.map(s => this.getSeatPrice(s));
-      const oneSeatPrice = seatPrices.length > 0 
-        ? Math.max(...seatPrices) 
-        : (this.showtime()?.baseTicketPrice ? Math.round(this.showtime()!.baseTicketPrice * 1.3) : 9360);
 
-      this.appliedCoupon.set(`${code} (1 ENTRADA VIP 4D 100% OFF)`);
+      let discountAmount = 0;
+      let badgeLabel = '';
+
+      if (is4dVoucher) {
+        // Voucher 4D: Descuenta 1 entrada VIP 4D (el asiento de mayor valor seleccionado)
+        discountAmount = seatPrices.length > 0 
+          ? Math.max(...seatPrices) 
+          : (this.showtime()?.baseTicketPrice ? Math.round(this.showtime()!.baseTicketPrice * 1.3) : 9360);
+        badgeLabel = `${code} (1 ENTRADA VIP 4D 100% OFF)`;
+      } else {
+        // Voucher Entrada General (2D/3D): Descuenta 1 entrada general estándar ($6000)
+        const standardSeatPrices = seats
+          .filter(s => s.category !== 'vip')
+          .map(s => this.getSeatPrice(s));
+
+        if (standardSeatPrices.length > 0) {
+          discountAmount = standardSeatPrices[0];
+        } else if (seatPrices.length > 0) {
+          // Si sólo seleccionó butacas VIP, descuenta el valor base estándar (sin el recargo +30% VIP)
+          discountAmount = this.seatsService.basePrice() || 6000;
+        } else {
+          discountAmount = this.showtime()?.baseTicketPrice || 6000;
+        }
+
+        badgeLabel = `${code} (1 ENTRADA GENERAL 2D/3D 100% OFF)`;
+      }
+
+      this.appliedCoupon.set(badgeLabel);
       this.discountRate.set(0);
-      this.fixedDiscountAmount.set(oneSeatPrice);
+      this.fixedDiscountAmount.set(discountAmount);
       this.errorMessage.set(null);
       return;
     }
