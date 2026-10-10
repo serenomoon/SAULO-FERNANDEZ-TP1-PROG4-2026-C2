@@ -166,17 +166,25 @@
 
       <!-- horarios y funciones -->
       <div class="movie-showtimes-bar">
-        @if (getShowtimesForMovieAndSelectedDate(movie.id).length) {
-        <a *ngFor="let st of getShowtimesForMovieAndSelectedDate(movie.id)" [routerLink]="['/seats', st.id]" class="st-btn"
-          [title]="st.roomName + ' - ' + st.format + ' (' + st.language + ') - $' + st.baseTicketPrice">
-          <span class="st-time">{{ st.startTime | date:'HH:mm' }} hs</span>
-          <span class="st-fmt-tag" [ngClass]="'fmt-' + st.format.toLowerCase()">[{{ st.format }}]</span>
-        </a>
-        } @else {
+        @if (isShowtimesLoading()) {
         <a [routerLink]="['/movies', getMovieSlug(movie.title)]" class="st-btn st-btn-full st-btn-nostromo-loading"
           title="Consultar Programación y Cartelera">
           <span class="nostromo-scan-dot"></span>
           <span class="nostromo-btn-text">[ > LEYENDO PROGRAMACIÓN MU-TH-UR 6000... ]</span>
+        </a>
+        } @else if (getDisplayShowtimesForMovie(movie.id).length) {
+        <a *ngFor="let item of getDisplayShowtimesForMovie(movie.id)" [routerLink]="['/seats', item.showtime.id]" class="st-btn"
+          [title]="item.showtime.roomName + ' - ' + item.showtime.format + ' (' + item.showtime.language + ') - $' + item.showtime.baseTicketPrice">
+          <span class="st-time">
+            <ng-container *ngIf="!item.isCurrentTab">{{ item.showtime.startTime | date:'dd/MM' }} </ng-container>
+            {{ item.showtime.startTime | date:'HH:mm' }} hs
+          </span>
+          <span class="st-fmt-tag" [ngClass]="'fmt-' + item.showtime.format.toLowerCase()">[{{ item.showtime.format }}]</span>
+        </a>
+        } @else {
+        <a [routerLink]="['/movies', getMovieSlug(movie.title)]" class="st-btn st-btn-full"
+          title="Consultar Programación y Cartelera">
+          <span class="nostromo-btn-text">[ VER DETALLE Y CARTELERA > ]</span>
         </a>
         }
       </div>

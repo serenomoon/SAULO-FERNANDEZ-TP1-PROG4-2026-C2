@@ -3,7 +3,7 @@ import { SupabaseService } from './supabase.service';
 import { MoviesService } from './movies.service';
 import { CandyService } from './candy.service';
 import { AuthService } from './auth.service';
-import { Movie, AgeRating } from '../models/movie.model';
+import { Movie, AgeRating, MovieFormat, MovieLanguage } from '../models/movie.model';
 import { CandyProduct } from '../models/candy.model';
 import { AuditLog, UserProfile, UserRole } from '../models/user.model';
 
@@ -224,49 +224,115 @@ export class AdminService {
       this.seedStatusMessage.set('2/4 CREANDO SALAS VIP Y PRINCIPALES EN SUPABASE...');
       const roomsPayload = [
         { id: '707ef7e3-3b20-49d7-9cd8-62eb74169d4c', name: 'Sala 1 - Principal (Dolby Atmos)', capacity: 400 },
-        { id: '47b723f1-885e-40a2-a539-523113db7b84', name: 'Sala 2 - VIP Experience', capacity: 200 }
+        { id: '47b723f1-885e-40a2-a539-523113db7b84', name: 'Sala 2 - VIP Experience', capacity: 200 },
+        { id: '98c841f2-11e2-411a-8521-123456789abc', name: 'Sala 3 - MacroXE 4D', capacity: 300 }
       ];
       await this.supabase.api.from('rooms').upsert(roomsPayload);
 
-      // 3. genero funciones para los proximos dias
-      this.seedStatusMessage.set('3/4 GENERANDO HORARIOS Y PROYECCIONES REALES EN DB...');
+      // Limpieza de candy_products duplicados
+      try {
+        const { data: candyList } = await this.supabase.api.from('candy_products').select('*');
+        if (candyList && candyList.length > 0) {
+          const seenNames = new Set<string>();
+          const duplicateIds: string[] = [];
+          for (const item of candyList) {
+            const norm = (item.name || '').trim().toLowerCase();
+            if (seenNames.has(norm)) {
+              duplicateIds.push(item.id);
+            } else {
+              seenNames.add(norm);
+            }
+          }
+          if (duplicateIds.length > 0) {
+            await this.supabase.api.from('candy_products').delete().in('id', duplicateIds);
+          }
+        }
+      } catch (e) {
+        console.warn('Limpieza de candy products:', e);
+      }
+
+      // 3. borro showtimes existentes y genero proyecciones reales sin solapamientos
+      this.seedStatusMessage.set('3/4 LIMPIANDO SHOWTIMES Y REGENERANDO HORARIOS SIN SOLAPAMIENTO...');
+      await this.supabase.api.from('showtimes').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+
       const today = new Date();
       const showtimesPayload: any[] = [];
+      const movies = SEED_MOVIES;
 
-      SEED_MOVIES.forEach((movie) => {
-        const formats = (movie.formats && movie.formats.length > 0) ? movie.formats : ['2D'];
-        const languages = (movie.languages && movie.languages.length > 0) ? movie.languages : ['Subtitulada'];
+      // Generamos un calendario de 14 días sin solapamiento de sala (cumpliendo RF-15: 30 min de gap entre funciones)
+      for (let dayOffset = 0; dayOffset < 14; dayOffset++) {
+        const currentDate = new Date(today);
+        currentDate.setDate(today.getDate() + dayOffset);
 
-        for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
-          const hours = [16, 19, 22];
+        const roomSchedules = [
+          {
+            room: roomsPayload[0], // Sala 1
+            slots: [
+              { startH: 14, startM: 0 },
+              { startH: 16, startM: 45 },
+              { startH: 19, startM: 30 },
+              { startH: 22, startM: 15 }
+            ]
+          },
+          {
+            room: roomsPayload[1], // Sala 2 - VIP
+            slots: [
+              { startH: 15, startM: 0 },
+              { startH: 17, startM: 45 },
+              { startH: 20, startM: 30 },
+              { startH: 23, startM: 15 }
+            ]
+          },
+          {
+            room: roomsPayload[2], // Sala 3 - 4D
+            slots: [
+              { startH: 14, startM: 30 },
+              { startH: 17, startM: 15 },
+              { startH: 20, startM: 0 },
+              { startH: 22, startM: 45 }
+            ]
+          }
+        ];
 
-          hours.forEach((hour, idx) => {
-            const start = new Date(today);
-            start.setDate(today.getDate() + dayOffset);
-            start.setHours(hour, 30, 0, 0);
+        let movieIndexCounter = dayOffset;
 
-            const end = new Date(start);
-            end.setHours(start.getHours() + 2, start.getMinutes() + 15);
+        for (const roomSched of roomSchedules) {
+          for (let slotIdx = 0; slotIdx < roomSched.slots.length; slotIdx++) {
+            const slot = roomSched.slots[slotIdx];
+            const movie = movies[movieIndexCounter % movies.length];
+            movieIndexCounter++;
 
-            const room = roomsPayload[idx % roomsPayload.length];
-            const format = formats[idx % formats.length];
-            const language = languages[idx % languages.length];
+            const start = new Date(currentDate);
+            start.setHours(slot.startH, slot.startM, 0, 0);
+
+            const durationMins = movie.durationMinutes || 120;
+            const end = new Date(start.getTime() + durationMins * 60 * 1000);
+
+            const formats: MovieFormat[] = (movie.formats && movie.formats.length > 0) ? movie.formats : ['2D', '3D'];
+            const languages: MovieLanguage[] = (movie.languages && movie.languages.length > 0) ? movie.languages : ['Subtitulada', 'Castellano'];
+
+            let format = formats[(slotIdx + dayOffset) % formats.length];
+            if (roomSched.room.name.includes('4D')) {
+              format = '4D';
+            }
+            const language = languages[(slotIdx + dayOffset) % languages.length];
+            const price = roomSched.room.name.includes('VIP') ? 6000 : roomSched.room.name.includes('4D') ? 7200 : 4500;
 
             showtimesPayload.push({
               movie_id: movie.id,
-              room_id: room.id,
+              room_id: roomSched.room.id,
               start_time: start.toISOString(),
               end_time: end.toISOString(),
               format: format,
               language: language,
-              base_ticket_price: room.name.includes('VIP') ? 6000 : 4500,
+              base_ticket_price: price,
               is_available: true
             });
-          });
+          }
         }
-      });
+      }
 
-      await this.supabase.api.from('showtimes').upsert(showtimesPayload);
+      await this.supabase.api.from('showtimes').insert(showtimesPayload);
 
       // 4. inserto perfiles demo
       this.seedStatusMessage.set('4/4 REGISTRANDO CREDENCIALES Y PERFILES...');

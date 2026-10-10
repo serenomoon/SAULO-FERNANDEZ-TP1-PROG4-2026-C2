@@ -22,6 +22,26 @@ export class UserProfileComponent {
   readonly isTopUpOpen: WritableSignal<boolean> = signal<boolean>(false);
   readonly topUpAmount: WritableSignal<number> = signal<number>(5000);
   readonly notificationMsg: WritableSignal<string | null> = signal<string | null>(null);
+  readonly activeRedemptionTab: WritableSignal<'active' | 'used' | 'refunded'> = signal<'active' | 'used' | 'refunded'>('active');
+
+  get activeRedemptions() {
+    return this.authService.redemptions().filter(r => !r.status || r.status === 'active');
+  }
+
+  get usedRedemptions() {
+    return this.authService.redemptions().filter(r => r.status === 'used');
+  }
+
+  get refundedRedemptions() {
+    return this.authService.redemptions().filter(r => r.status === 'refunded');
+  }
+
+  get currentTabRedemptions() {
+    const tab = this.activeRedemptionTab();
+    if (tab === 'active') return this.activeRedemptions;
+    if (tab === 'used') return this.usedRedemptions;
+    return this.refundedRedemptions;
+  }
 
   get user() {
     return this.authService.currentUser();
@@ -41,6 +61,7 @@ export class UserProfileComponent {
     const firstName = u.firstName?.trim().toLowerCase();
     const lastName = u.lastName?.trim().toLowerCase();
     return this.ticketsService.tickets().filter(t => {
+      if (t.id && t.id.toUpperCase().startsWith('VOUCHER-REWARD-')) return false;
       const c = (t.customerName || '').toLowerCase();
       return Boolean((email && c.includes(email)) ||
                      (firstName && firstName.length > 1 && c.includes(firstName)) ||
@@ -123,6 +144,12 @@ export class UserProfileComponent {
     const res = await this.authService.redeemPoints(rewardName, pointsCost);
     this.notificationMsg.set(res.message);
     setTimeout(() => this.notificationMsg.set(null), 4500);
+  }
+
+  async refundRedemptionAction(redemptionId: string): Promise<void> {
+    const res = await this.authService.refundRedemption(redemptionId);
+    this.notificationMsg.set(res.message);
+    setTimeout(() => this.notificationMsg.set(null), 4000);
   }
 
   async cancelTicketAction(ticket: OrderTicket): Promise<void> {

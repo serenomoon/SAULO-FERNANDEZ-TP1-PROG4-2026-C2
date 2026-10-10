@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, effect, computed } from '@angular/core';
+import { Component, inject, signal, OnInit, effect, computed, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -185,15 +185,20 @@ export class MovieListComponent implements OnInit {
     effect(() => {
       const movies = this.moviesService.movies();
       if (movies.length > 0) {
-        this.loadShowtimesForMovies();
+        untracked(() => {
+          this.loadShowtimesForMovies();
+        });
       }
-    });
+    }, { allowSignalWrites: true });
   }
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
     this.generateDateTabs();
-    this.loadShowtimesForMovies();
     this.ticketsService.fetchTicketsFromSupabase();
+    if (this.moviesService.movies().length === 0) {
+      await this.moviesService.fetchMovies();
+    }
+    await this.loadShowtimesForMovies();
   }
 
   private formatDateToYMD(d: Date): string {
@@ -279,14 +284,29 @@ export class MovieListComponent implements OnInit {
     }
   }
 
+  readonly isShowtimesLoading = signal<boolean>(true);
+
   async loadShowtimesForMovies(): Promise<void> {
     const movies = this.moviesService.movies();
-    const map: Record<string, Showtime[]> = {};
-
-    for (const m of movies) {
-      map[m.id] = await this.showtimesService.getShowtimesForMovie(m.id);
+    if (movies.length === 0) {
+      this.isShowtimesLoading.set(false);
+      return;
     }
-    this.movieShowtimesMap.set(map);
+
+    this.isShowtimesLoading.set(true);
+    try {
+      const map: Record<string, Showtime[]> = {};
+
+      for (const m of movies) {
+        map[m.id] = await this.showtimesService.getShowtimesForMovie(m.id);
+      }
+
+      this.movieShowtimesMap.set(map);
+    } catch (e) {
+      console.warn('Error al cargar funciones en cartelera:', e);
+    } finally {
+      this.isShowtimesLoading.set(false);
+    }
   }
 
   getShowtimesForMovieAndSelectedDate(movieId: string): Showtime[] {
@@ -299,6 +319,36 @@ export class MovieListComponent implements OnInit {
       const d = new Date(st.startTime);
       return this.formatDateToYMD(d) === currentTab.fullDateStr;
     });
+  }
+
+  getDisplayShowtimesForMovie(movieId: string): { showtime: Showtime; isCurrentTab: boolean }[] {
+    const allSts = this.movieShowtimesMap()[movieId] || [];
+    if (allSts.length === 0) return [];
+
+    const tabs = this.availableDates();
+    const currentTab = tabs.find(t => t.offset === this.selectedDateOffset());
+
+    if (currentTab) {
+      const currentTabSts = allSts.filter(st => {
+        const d = new Date(st.startTime);
+        return this.formatDateToYMD(d) === currentTab.fullDateStr;
+      });
+      if (currentTabSts.length > 0) {
+        return currentTabSts.map(st => ({ showtime: st, isCurrentTab: true }));
+      }
+    }
+
+    const now = Date.now();
+    const sorted = [...allSts].sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+    const futureSts = sorted.filter(st => new Date(st.startTime).getTime() >= now - 120 * 60 * 1000);
+    const targetList = futureSts.length > 0 ? futureSts : sorted;
+
+    if (targetList.length === 0) return [];
+
+    const targetDateStr = this.formatDateToYMD(new Date(targetList[0].startTime));
+    const nextDateSts = targetList.filter(st => this.formatDateToYMD(new Date(st.startTime)) === targetDateStr);
+
+    return nextDateSts.map(st => ({ showtime: st, isCurrentTab: false }));
   }
 
   selectDate(offset: number): void {

@@ -24,18 +24,6 @@ export class TicketsService {
   readonly selectedTicket: WritableSignal<OrderTicket | null> = signal<OrderTicket | null>(null);
 
   constructor() {
-    // limpio residuos previos en localstorage
-    if (typeof window !== 'undefined' && window.localStorage) {
-      try {
-        Object.keys(localStorage).forEach(key => {
-          if (key.startsWith('cinevip_')) {
-            localStorage.removeItem(key);
-          }
-        });
-      } catch (e) {
-        console.warn('Error al limpiar localStorage en TicketsService:', e);
-      }
-    }
     this.fetchTicketsFromSupabase();
   }
 

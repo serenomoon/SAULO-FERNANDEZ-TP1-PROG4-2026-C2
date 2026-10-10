@@ -30,15 +30,39 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
-    INSERT INTO public.profiles (id, email, first_name, last_name, role)
+    INSERT INTO public.profiles (
+        id, 
+        email, 
+        first_name, 
+        last_name, 
+        role,
+        birth_date,
+        blood_type,
+        eye_color,
+        vacation_days_per_year,
+        points,
+        wallet_balance
+    )
     VALUES (
         NEW.id,
         NEW.email,
         COALESCE(NEW.raw_user_meta_data->>'first_name', ''),
         COALESCE(NEW.raw_user_meta_data->>'last_name', ''),
-        COALESCE(NEW.raw_user_meta_data->>'role', 'cliente')
+        COALESCE(NEW.raw_user_meta_data->>'role', 'cliente'),
+        NULLIF(NEW.raw_user_meta_data->>'birth_date', '')::DATE,
+        NULLIF(NEW.raw_user_meta_data->>'blood_type', ''),
+        NULLIF(NEW.raw_user_meta_data->>'eye_color', ''),
+        COALESCE((NEW.raw_user_meta_data->>'vacation_days_per_year')::INT, 14),
+        500,
+        25000.00
     )
-    ON CONFLICT (id) DO NOTHING;
+    ON CONFLICT (id) DO UPDATE SET
+        first_name = EXCLUDED.first_name,
+        last_name = EXCLUDED.last_name,
+        birth_date = EXCLUDED.birth_date,
+        blood_type = EXCLUDED.blood_type,
+        eye_color = EXCLUDED.eye_color,
+        vacation_days_per_year = EXCLUDED.vacation_days_per_year;
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
@@ -325,3 +349,22 @@ INSERT INTO public.coupons (code, discount_percentage, is_welcome_coupon) VALUES
 ('BIENVENIDA20', 20, true),
 ('CINEVIP10', 10, false)
 ON CONFLICT (code) DO NOTHING;
+
+-- ==============================================================================
+-- 14. TABLA: redemptions (Canjes de Puntos por Recompensas y Vouchers)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.redemptions (
+    id TEXT PRIMARY KEY,
+    user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+    reward_name TEXT NOT NULL,
+    points_spent INT NOT NULL CHECK (points_spent > 0),
+    redeemed_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'used', 'refunded')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.redemptions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Acceso total redemptions" ON public.redemptions;
+CREATE POLICY "Acceso total redemptions" ON public.redemptions FOR ALL USING (true) WITH CHECK (true);
+

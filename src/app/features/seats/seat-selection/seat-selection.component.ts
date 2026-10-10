@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SeatsService } from '../../../core/services/seats.service';
@@ -15,7 +15,7 @@ import { Seat } from '../../../core/models/seat.model';
   templateUrl: './seat-selection.component.html',
   styleUrl: './seat-selection.component.css'
 })
-export class SeatSelectionComponent implements OnInit {
+export class SeatSelectionComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   readonly seatsService = inject(SeatsService);
@@ -54,6 +54,10 @@ export class SeatSelectionComponent implements OnInit {
       await this.seatsService.loadSeatMap(targetId, basePrice);
     }
     this.isLoading.set(false);
+  }
+
+  ngOnDestroy(): void {
+    this.seatsService.unsubscribeRealtime();
   }
 
   getMovieSlug(): string {

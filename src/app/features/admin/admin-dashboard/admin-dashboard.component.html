@@ -37,9 +37,12 @@
     </div>
   </header>
 
-  <!-- banner de notificacion -->
+  <!-- banner de notificacion flotante -->
   <div *ngIf="message()" class="notification-banner">
-    <i class="fas fa-info-circle me-2"></i> {{ message() }}
+    <div>
+      <i class="fas fa-info-circle me-2"></i> {{ message() }}
+    </div>
+    <button class="btn-close-banner" (click)="message.set(null)" title="Cerrar notificación">✕</button>
   </div>
 
   <!-- pestanas de consola -->
@@ -49,6 +52,9 @@
     </button>
     <button *ngIf="authService.isAdmin()" class="tab-btn" [class.active]="activeTab() === 'reports'" (click)="setTab('reports')">
       <i class="fas fa-chart-line me-2"></i> REPORTES & EXPORTACIÓN (PDF/EXCEL)
+    </button>
+    <button *ngIf="authService.isAdmin()" class="tab-btn" [class.active]="activeTab() === 'showtimes'" (click)="setTab('showtimes')">
+      <i class="fas fa-clock me-2"></i> SALAS & FUNCIONES (RF-13, RF-14, RF-15)
     </button>
     <button *ngIf="authService.isAdmin()" class="tab-btn" [class.active]="activeTab() === 'movies'" (click)="setTab('movies')">
       <i class="fas fa-film me-2"></i> GESTIÓN DE PELÍCULAS ({{ moviesService.movies().length }})
@@ -257,6 +263,224 @@
         <span *ngIf="adminService.isSeeding()"><i class="fas fa-spinner fa-spin me-2"></i>PROCESANDO SIEMBRA...</span>
       </button>
     </div>
+  </main>
+
+  <!-- pestana: gestion de salas y funciones (RF-13, RF-14, RF-15) -->
+  <main *ngIf="activeTab() === 'showtimes'" class="tab-content">
+    
+    <!-- Subpestañas de Navegación de Funciones y Salas -->
+    <div class="sub-tabs mb-4">
+      <button class="sub-tab-btn" [class.active]="showtimeSubTab() === 'pattern'" (click)="showtimeSubTab.set('pattern')">
+        <i class="fas fa-cogs me-1"></i> [ ⚙️ PATRÓN MASIVO (RF-13) ]
+      </button>
+      <button class="sub-tab-btn" [class.active]="showtimeSubTab() === 'single'" (click)="showtimeSubTab.set('single')">
+        <i class="fas fa-calendar-plus me-1"></i> [ ➕ FUNCIÓN INDIVIDUAL ]
+      </button>
+      <button class="sub-tab-btn" [class.active]="showtimeSubTab() === 'list'" (click)="showtimeSubTab.set('list')">
+        <i class="fas fa-list me-1"></i> [ 🎬 FUNCIONES PROGRAMADAS ({{ showtimesList().length }}) ]
+      </button>
+      <button class="sub-tab-btn" [class.active]="showtimeSubTab() === 'rooms'" (click)="showtimeSubTab.set('rooms')">
+        <i class="fas fa-door-open me-1"></i> [ 🏛️ SALAS DE CINE ({{ roomsList().length }}) ]
+      </button>
+    </div>
+
+    <!-- Subpestaña 1: Generador de Patrones de Días y Horarios (RF-13) -->
+    <div *ngIf="showtimeSubTab() === 'pattern'" class="report-card mb-4">
+      <h2 class="card-title font-mono">> CONFIGURACIÓN DE PATRÓN DE DÍAS Y HORARIOS (RF-13, RF-14, RF-15)</h2>
+      <p class="card-subhint mb-3">Genera múltiples funciones automáticamente para un rango de fechas, seleccionando días de la semana y horarios. Asigna salas sin solapamientos (RF-14) y garantiza el margen de 30 minutos entre funciones (RF-15).</p>
+      
+      <div class="form-row-2 mb-3">
+        <div class="form-group">
+          <label class="form-label">[PELÍCULA DEL PATRÓN]:</label>
+          <select class="terminal-select" [(ngModel)]="patternMovieId">
+            <option value="">-- SELECCIONAR PELÍCULA --</option>
+            <option *ngFor="let m of moviesService.movies()" [value]="m.id">{{ m.title }} ({{ m.durationMinutes }} min)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">[SALA (RF-14)]:</label>
+          <select class="terminal-select" [(ngModel)]="patternRoomId">
+            <option value="auto">✨ [ ASIGNACIÓN AUTOMÁTICA DE SALA LIBRE ]</option>
+            <option *ngFor="let r of roomsList()" [value]="r.id">{{ r.name }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row-2 mb-3">
+        <div class="form-group">
+          <label class="form-label">[FECHA INICIO DEL PATRÓN]:</label>
+          <input type="date" class="terminal-input" [(ngModel)]="patternStartDate" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">[FECHA FIN DEL PATRÓN]:</label>
+          <input type="date" class="terminal-input" [(ngModel)]="patternEndDate" />
+        </div>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="form-label">[DÍAS DE LA SEMANA HABILITADOS]:</label>
+        <div class="days-selector">
+          <button type="button" class="day-chip" [class.selected]="patternDays()[1]" (click)="togglePatternDay(1)">Lun</button>
+          <button type="button" class="day-chip" [class.selected]="patternDays()[2]" (click)="togglePatternDay(2)">Mar</button>
+          <button type="button" class="day-chip" [class.selected]="patternDays()[3]" (click)="togglePatternDay(3)">Mié</button>
+          <button type="button" class="day-chip" [class.selected]="patternDays()[4]" (click)="togglePatternDay(4)">Jue</button>
+          <button type="button" class="day-chip" [class.selected]="patternDays()[5]" (click)="togglePatternDay(5)">Vie</button>
+          <button type="button" class="day-chip" [class.selected]="patternDays()[6]" (click)="togglePatternDay(6)">Sáb</button>
+          <button type="button" class="day-chip" [class.selected]="patternDays()[0]" (click)="togglePatternDay(0)">Dom</button>
+        </div>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="form-label">[HORARIOS DE INICIO SEPARADOS POR COMA]:</label>
+        <input type="text" class="terminal-input" [(ngModel)]="patternHours" placeholder="15:00, 18:30, 21:30" />
+      </div>
+
+      <button class="btn-run-seed btn-sm" [disabled]="isProcessingPattern()" (click)="createPatternShowtimesAction()">
+        <span *ngIf="!isProcessingPattern()"><i class="fas fa-cogs me-2"></i> [ APLICAR PATRÓN Y GENERAR PROGRAMACIÓN (RF-13) ]</span>
+        <span *ngIf="isProcessingPattern()"><i class="fas fa-spinner fa-spin me-2"></i> PROCESANDO Y GENERANDO PROGRAMACIÓN...</span>
+      </button>
+    </div>
+
+    <!-- Subpestaña 2: Programar Función Individual -->
+    <div *ngIf="showtimeSubTab() === 'single'" class="report-card mb-4">
+      <h2 class="card-title font-mono">> PROGRAMAR FUNCIÓN INDIVIDUAL (RF-13, RF-14, RF-15)</h2>
+      <div class="form-group mb-2">
+        <label class="form-label">[PELÍCULA]:</label>
+        <select class="terminal-select" [(ngModel)]="newShowtimeMovieId">
+          <option value="">-- SELECCIONAR PELÍCULA --</option>
+          <option *ngFor="let m of moviesService.movies()" [value]="m.id">{{ m.title }} ({{ m.durationMinutes }} min)</option>
+        </select>
+      </div>
+      <div class="form-group mb-2">
+        <label class="form-label">[SALA DE CINE (RF-14)]:</label>
+        <select class="terminal-select" [(ngModel)]="newShowtimeRoomId">
+          <option value="auto">✨ [ ASIGNACIÓN AUTOMÁTICA DE SALA DISPONIBLE - RF-14 ]</option>
+          <option *ngFor="let r of roomsList()" [value]="r.id">{{ r.name }} (Capacidad: {{ r.capacity }})</option>
+        </select>
+      </div>
+      <div class="form-row-2 mb-2">
+        <div class="form-group">
+          <label class="form-label">[FECHA Y HORA INICIO]:</label>
+          <input type="datetime-local" class="terminal-input" [(ngModel)]="newShowtimeStartTime" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">[PRECIO BASE ($ARS)]:</label>
+          <input type="number" class="terminal-input" [(ngModel)]="newShowtimePrice" />
+        </div>
+      </div>
+      <div class="form-row-2 mb-3">
+        <div class="form-group">
+          <label class="form-label">[FORMATO]:</label>
+          <select class="terminal-select" [(ngModel)]="newShowtimeFormat">
+            <option value="2D">2D</option>
+            <option value="3D">3D</option>
+            <option value="4D">4D</option>
+            <option value="5D">5D</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">[IDIOMA]:</label>
+          <select class="terminal-select" [(ngModel)]="newShowtimeLanguage">
+            <option value="Subtitulada">Subtitulada</option>
+            <option value="Castellano">Castellano</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-run-seed btn-sm" [disabled]="isProcessingSingle()" (click)="createSingleShowtimeAction()">
+        <span *ngIf="!isProcessingSingle()"><i class="fas fa-calendar-plus me-1"></i> [ REGISTRAR FUNCIÓN ]</span>
+        <span *ngIf="isProcessingSingle()"><i class="fas fa-spinner fa-spin me-1"></i> REGISTRANDO FUNCIÓN EN DB...</span>
+      </button>
+    </div>
+
+    <!-- Subpestaña 3: Listado de Funciones Programadas -->
+    <div *ngIf="showtimeSubTab() === 'list'">
+      <div class="actions-bar mb-3">
+        <span class="bar-title">> LISTADO DE FUNCIONES PROGRAMADAS EN SUPABASE DB ({{ showtimesList().length }}):</span>
+        <button class="btn-topup" [disabled]="isRefreshingShowtimes()" (click)="refreshShowtimesData()">
+          <i class="fas" [class.fa-sync]="!isRefreshingShowtimes()" [class.fa-spinner]="isRefreshingShowtimes()" [class.fa-spin]="isRefreshingShowtimes()"></i> REFRESCAR
+        </button>
+      </div>
+
+      <div class="movies-table-wrapper">
+        <table class="terminal-table">
+          <thead>
+            <tr>
+              <th>PELÍCULA</th>
+              <th>SALA</th>
+              <th>INICIO (START_TIME)</th>
+              <th>FIN (END_TIME)</th>
+              <th>FORMATO / IDIOMA</th>
+              <th>PRECIO BASE</th>
+              <th>ACCIONES</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let st of showtimesList()">
+              <td><strong>{{ st.movieTitle || 'Película Cine VIP' }}</strong></td>
+              <td><span class="status-tag active-tag">{{ st.roomName }}</span></td>
+              <td>{{ st.startTime | date:'dd/MM/yyyy HH:mm' }} hs</td>
+              <td>{{ st.endTime | date:'dd/MM/yyyy HH:mm' }} hs</td>
+              <td><span class="status-tag info-tag">{{ st.format }} | {{ st.language }}</span></td>
+              <td><strong>${{ st.baseTicketPrice }} ARS</strong></td>
+              <td>
+                <button class="btn-delete" (click)="deleteShowtimeAction(st.id)">
+                  <i class="fas fa-trash me-1"></i> ELIMINAR
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="showtimesList().length === 0">
+              <td colspan="7" class="text-center py-3">[ NO HAY FUNCIONES CARGADAS EN LA BASE DE DATOS ]</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Subpestaña 4: Gestión de Salas de Cine -->
+    <div *ngIf="showtimeSubTab() === 'rooms'">
+      <div class="report-card mb-4">
+        <h2 class="card-title font-mono">> NUEVA SALA DE CINE (RF-13)</h2>
+        <div class="form-group mb-2">
+          <label class="form-label">[NOMBRE DE LA SALA]:</label>
+          <input type="text" class="terminal-input" [(ngModel)]="newRoomName" placeholder="Ej: Sala 4 - IMAX 3D" />
+        </div>
+        <div class="form-group mb-3">
+          <label class="form-label">[CAPACIDAD DE BUTACAS (RF-16)]:</label>
+          <input type="number" class="terminal-input" [(ngModel)]="newRoomCapacity" min="50" max="1000" />
+        </div>
+        <button class="btn-run-seed btn-sm" [disabled]="isProcessingRoom()" (click)="createRoomAction()">
+          <span *ngIf="!isProcessingRoom()"><i class="fas fa-plus me-1"></i> [ CREAR SALA DE CINE ]</span>
+          <span *ngIf="isProcessingRoom()"><i class="fas fa-spinner fa-spin me-1"></i> CREANDO SALA EN DB...</span>
+        </button>
+      </div>
+
+      <div class="actions-bar mb-3">
+        <span class="bar-title">> SALAS DISPONIBLES EN EL CINE ({{ roomsList().length }}):</span>
+      </div>
+
+      <div class="movies-table-wrapper">
+        <table class="terminal-table">
+          <thead>
+            <tr>
+              <th>NOMBRE DE LA SALA</th>
+              <th>CAPACIDAD MAX</th>
+              <th>ESTADO</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of roomsList()">
+              <td><strong>{{ r.name }}</strong></td>
+              <td>{{ r.capacity }} Butacas</td>
+              <td><span class="status-tag active-tag">OPERATIVA</span></td>
+            </tr>
+            <tr *ngIf="roomsList().length === 0">
+              <td colspan="3" class="text-center py-3">[ NO HAY SALAS REGISTRADAS EN LA BASE DE DATOS ]</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
   </main>
 
   <!-- pestana: bitacora de auditoria -->

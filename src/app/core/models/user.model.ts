@@ -23,6 +23,7 @@ export interface PointsRedemption {
   rewardName: string;
   pointsSpent: number;
   redeemedAt: string;
+  status?: 'active' | 'used' | 'refunded';
 }
 
 export interface MovieReview {

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { MoviesService } from './movies.service';
-import { Showtime } from '../models/showtime.model';
+import { Room, Showtime, ShowtimePattern } from '../models/showtime.model';
 import { MovieFormat, MovieLanguage } from '../models/movie.model';
 
 @Injectable({
@@ -11,44 +11,335 @@ export class ShowtimesService {
   private supabase = inject(SupabaseService);
   private moviesService = inject(MoviesService);
 
-  // obtengo las funciones de la pelicula
-  async getShowtimesForMovie(movieId: string): Promise<Showtime[]> {
-    const now = new Date();
-    // filtro desde la hora actual
-    const cutoffTime = new Date(now.getTime() - 15 * 60 * 1000);
-
+  // obtengo todas las salas de la bd
+  async getAllRooms(): Promise<Room[]> {
     try {
       const { data, error } = await this.supabase.api
+        .from('rooms')
+        .select('*')
+        .order('name', { ascending: true });
+
+      if (!error && data && data.length > 0) {
+        return data.map((r: any) => ({
+          id: r.id,
+          name: r.name,
+          capacity: r.capacity
+        }));
+      }
+    } catch (e) {
+      console.warn('Error al obtener salas de Supabase:', e);
+    }
+
+    return [
+      { id: 'r1', name: 'Sala 1 - Principal (Dolby Atmos)', capacity: 400 },
+      { id: 'r2', name: 'Sala 2 - VIP Experience', capacity: 200 },
+      { id: 'r3', name: 'Sala 3 - MacroXE 4D', capacity: 300 }
+    ];
+  }
+
+  // creo una nueva sala en la bd
+  async createRoom(name: string, capacity: number = 400): Promise<{ success: boolean; message: string; room?: Room }> {
+    try {
+      const { data, error } = await this.supabase.api
+        .from('rooms')
+        .insert([{ name, capacity }])
+        .select()
+        .single();
+
+      if (error) {
+        return { success: false, message: `ERROR AL CREAR SALA: ${error.message}` };
+      }
+
+      return {
+        success: true,
+        message: `¡SALA "${name.toUpperCase()}" CREADA EXITOSAMENTE CON CAPACIDAD DE ${capacity} BUTACAS!`,
+        room: { id: data.id, name: data.name, capacity: data.capacity }
+      };
+    } catch (e: any) {
+      return { success: false, message: e?.message || 'Error inesperado al crear sala.' };
+    }
+  }
+
+  // obtengo todas las funciones de la bd
+  async getAllShowtimes(): Promise<Showtime[]> {
+    try {
+      const rooms = await this.getAllRooms();
+      const { data, error } = await this.supabase.api
         .from('showtimes')
-        .select(`
-          *,
-          rooms (name, capacity)
-        `)
-        .eq('movie_id', movieId)
-        .eq('is_available', true)
-        .gte('start_time', cutoffTime.toISOString())
+        .select('*')
         .order('start_time', { ascending: true });
 
       if (!error && data && data.length > 0) {
-        return data.map(item => ({
-          id: item.id,
-          movieId: item.movie_id,
-          roomId: item.room_id,
-          roomName: item.rooms?.name || 'Sala VIP Principal',
-          startTime: item.start_time,
-          endTime: item.end_time,
-          format: item.format || '2D',
-          language: item.language || 'Subtitulada',
-          baseTicketPrice: parseFloat(item.base_ticket_price) || 4500,
-          isAvailable: item.is_available
-        }));
+        const movies = this.moviesService.movies();
+        return data.map((item: any) => {
+          const foundMovie = movies.find(m => m.id === item.movie_id);
+          const foundRoom = rooms.find(r => r.id === item.room_id);
+
+          return {
+            id: item.id,
+            movieId: item.movie_id,
+            movieTitle: foundMovie?.title || item.movie_title || 'Película Cine VIP',
+            roomId: item.room_id,
+            roomName: item.rooms?.name || foundRoom?.name || 'Sala Principal',
+            startTime: item.start_time,
+            endTime: item.end_time,
+            format: item.format || '2D',
+            language: item.language || 'Subtitulada',
+            baseTicketPrice: parseFloat(item.base_ticket_price) || 4500,
+            isAvailable: item.is_available ?? true
+          };
+        });
+      }
+    } catch (e) {
+      console.warn('Error al obtener todas las funciones de Supabase:', e);
+    }
+    return [];
+  }
+
+  // me fijo que haya 30 min de diferencia entre funciones
+  async validate30MinGap(
+    roomId: string,
+    startMs: number,
+    endMs: number,
+    excludeShowtimeId?: string
+  ): Promise<{ valid: boolean; conflictingShowtime?: Showtime; errorMsg?: string }> {
+    const allShowtimes = await this.getAllShowtimes();
+    const GAP_MS = 30 * 60 * 1000;
+
+    const roomShowtimes = allShowtimes.filter(s => s.roomId === roomId && s.id !== excludeShowtimeId);
+
+    for (const st of roomShowtimes) {
+      const stStart = new Date(st.startTime).getTime();
+      const stEnd = new Date(st.endTime).getTime();
+
+      const hasConflict = startMs < (stEnd + GAP_MS) && (endMs + GAP_MS) > stStart;
+
+      if (hasConflict) {
+        const startFormatted = new Date(stStart).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' hs';
+        const endFormatted = new Date(stEnd).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' hs';
+        return {
+          valid: false,
+          conflictingShowtime: st,
+          errorMsg: `RF-15 SOLAPAMIENTO DE SALA: La sala "${st.roomName}" ya tiene programada la función "${st.movieTitle}" de ${startFormatted} a ${endFormatted}. Se requieren al menos 30 minutos de limpieza e intervalo entre funciones.`
+        };
+      }
+    }
+
+    return { valid: true };
+  }
+
+  // asigno sala automaticamente si no eligio
+  async autoAssignRoom(startMs: number, endMs: number): Promise<Room | null> {
+    const rooms = await this.getAllRooms();
+
+    for (const room of rooms) {
+      const check = await this.validate30MinGap(room.id, startMs, endMs);
+      if (check.valid) {
+        return room;
+      }
+    }
+
+    return null;
+  }
+
+  // creo una funcion individual
+  async createShowtime(showtimeData: {
+    movieId: string;
+    roomId?: string;
+    startTime: string;
+    format: MovieFormat;
+    language: MovieLanguage;
+    baseTicketPrice: number;
+  }): Promise<{ success: boolean; message: string; showtime?: Showtime }> {
+    try {
+      const movie = this.moviesService.movies().find(m => m.id === showtimeData.movieId);
+      const durationMins = movie?.durationMinutes || 120;
+
+      const startMs = new Date(showtimeData.startTime).getTime();
+      if (isNaN(startMs)) {
+        return { success: false, message: 'FECHA Y HORA DE INICIO INVÁLIDAS.' };
       }
 
-      const generated = this.generateDefaultShowtimes(movieId);
-      return generated.filter(s => new Date(s.startTime).getTime() > cutoffTime.getTime());
+      const endMs = startMs + durationMins * 60 * 1000;
+      let targetRoomId = showtimeData.roomId;
+      let targetRoomName = '';
+
+      // asignacion automatica si no se especifico sala
+      if (!targetRoomId || targetRoomId === 'auto') {
+        const autoRoom = await this.autoAssignRoom(startMs, endMs);
+        if (!autoRoom) {
+          return {
+            success: false,
+            message: 'RF-14 SOLAPAMIENTO: No hay ninguna sala disponible en ese horario que cumpla el margen de 30 minutos entre funciones (RF-15).'
+          };
+        }
+        targetRoomId = autoRoom.id;
+        targetRoomName = autoRoom.name;
+      } else {
+        // me fijo los 30 min de margen
+        const check = await this.validate30MinGap(targetRoomId, startMs, endMs);
+        if (!check.valid) {
+          return { success: false, message: check.errorMsg! };
+        }
+        const rooms = await this.getAllRooms();
+        const foundRoom = rooms.find(r => r.id === targetRoomId);
+        targetRoomName = foundRoom?.name || 'Sala Seleccionada';
+      }
+
+      const payload = {
+        movie_id: showtimeData.movieId,
+        room_id: targetRoomId,
+        start_time: new Date(startMs).toISOString(),
+        end_time: new Date(endMs).toISOString(),
+        format: showtimeData.format,
+        language: showtimeData.language,
+        base_ticket_price: showtimeData.baseTicketPrice,
+        is_available: true
+      };
+
+      const { data, error } = await this.supabase.api
+        .from('showtimes')
+        .insert([payload])
+        .select()
+        .single();
+
+      if (error) {
+        return { success: false, message: `ERROR AL REGISTRAR FUNCIÓN EN SUPABASE: ${error.message}` };
+      }
+
+      return {
+        success: true,
+        message: `¡FUNCIÓN REGISTRADA CON ÉXITO EN ${targetRoomName.toUpperCase()}!`,
+        showtime: {
+          id: data.id,
+          movieId: data.movie_id,
+          movieTitle: movie?.title,
+          roomId: data.room_id,
+          roomName: targetRoomName,
+          startTime: data.start_time,
+          endTime: data.end_time,
+          format: data.format,
+          language: data.language,
+          baseTicketPrice: parseFloat(data.base_ticket_price),
+          isAvailable: true
+        }
+      };
+    } catch (e: any) {
+      return { success: false, message: e?.message || 'Error inesperado al registrar función.' };
+    }
+  }
+
+  // creo varias funciones segun el patron
+  async createShowtimesFromPattern(pattern: {
+    movieId: string;
+    roomId?: string;
+    startDate: string;
+    endDate: string;
+    hours: string[];
+    daysOfWeek: number[];
+    format: MovieFormat;
+    language: MovieLanguage;
+    baseTicketPrice: number;
+  }): Promise<{ success: boolean; createdCount: number; errors: string[] }> {
+    const start = new Date(pattern.startDate);
+    const end = new Date(pattern.endDate);
+    end.setHours(23, 59, 59, 999);
+
+    let createdCount = 0;
+    const errors: string[] = [];
+
+    const current = new Date(start);
+    while (current <= end) {
+      const dayOfWeek = current.getDay();
+
+      if (pattern.daysOfWeek.includes(dayOfWeek)) {
+        for (const timeStr of pattern.hours) {
+          const [h, m] = timeStr.split(':').map(Number);
+          if (!isNaN(h) && !isNaN(m)) {
+            const stTime = new Date(current);
+            stTime.setHours(h, m, 0, 0);
+
+            const res = await this.createShowtime({
+              movieId: pattern.movieId,
+              roomId: pattern.roomId,
+              startTime: stTime.toISOString(),
+              format: pattern.format,
+              language: pattern.language,
+              baseTicketPrice: pattern.baseTicketPrice
+            });
+
+            if (res.success) {
+              createdCount++;
+            } else {
+              const dateTag = stTime.toLocaleDateString('es-AR') + ' ' + timeStr;
+              errors.push(`${dateTag}: ${res.message}`);
+            }
+          }
+        }
+      }
+
+      current.setDate(current.getDate() + 1);
+    }
+
+    return {
+      success: createdCount > 0,
+      createdCount,
+      errors
+    };
+  }
+
+  // borro una funcion por id
+  async deleteShowtime(id: string): Promise<boolean> {
+    try {
+      const { error } = await this.supabase.api
+        .from('showtimes')
+        .delete()
+        .eq('id', id);
+      return !error;
     } catch {
-      const generated = this.generateDefaultShowtimes(movieId);
-      return generated.filter(s => new Date(s.startTime).getTime() > cutoffTime.getTime());
+      return false;
+    }
+  }
+
+  // obtengo las funciones de la pelicula
+  async getShowtimesForMovie(movieId: string): Promise<Showtime[]> {
+    const generated = this.generateDefaultShowtimes(movieId);
+
+    try {
+      const rooms = await this.getAllRooms();
+      const { data, error } = await this.supabase.api
+        .from('showtimes')
+        .select('*')
+        .eq('movie_id', movieId)
+        .order('start_time', { ascending: true });
+
+      if (!error && data && data.length > 0) {
+        const dbSts: Showtime[] = data.map(item => {
+          const foundRoom = rooms.find(r => r.id === item.room_id);
+          return {
+            id: item.id,
+            movieId: item.movie_id,
+            roomId: item.room_id,
+            roomName: item.rooms?.name || foundRoom?.name || 'Sala VIP Principal',
+            startTime: item.start_time,
+            endTime: item.end_time,
+            format: item.format || '2D',
+            language: item.language || 'Subtitulada',
+            baseTicketPrice: parseFloat(item.base_ticket_price) || 4500,
+            isAvailable: item.is_available ?? true
+          };
+        });
+
+        // combino las de la bd con las por defecto
+        const dbTimeSet = new Set(dbSts.map(s => new Date(s.startTime).toISOString().slice(0, 16)));
+        const nonConflictingGen = generated.filter(g => !dbTimeSet.has(new Date(g.startTime).toISOString().slice(0, 16)));
+
+        return [...dbSts, ...nonConflictingGen].sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+      }
+
+      return generated;
+    } catch {
+      return generated;
     }
   }
 
@@ -67,21 +358,20 @@ export class ShowtimesService {
 
     // si no busco en la bd
     try {
+      const rooms = await this.getAllRooms();
       const { data, error } = await this.supabase.api
         .from('showtimes')
-        .select(`
-          *,
-          rooms (name, capacity)
-        `)
+        .select('*')
         .eq('id', id)
         .maybeSingle();
 
       if (!error && data) {
+        const foundRoom = rooms.find(r => r.id === data.room_id);
         return {
           id: data.id,
           movieId: data.movie_id,
           roomId: data.room_id,
-          roomName: data.rooms?.name || 'Sala VIP Principal',
+          roomName: data.rooms?.name || foundRoom?.name || 'Sala VIP Principal',
           startTime: data.start_time,
           endTime: data.end_time,
           format: data.format || '2D',
@@ -107,14 +397,14 @@ export class ShowtimesService {
   }
 
   // genero funciones por defecto para la pelicula
-  private generateDefaultShowtimes(movieId: string): Showtime[] {
+  generateDefaultShowtimes(movieId: string): Showtime[] {
     const today = new Date();
     const movie = this.moviesService.movies().find(m => m.id === movieId);
 
-    // formatos de la pelicula
-    const movieFormats: MovieFormat[] = (movie?.formats && movie.formats.length > 0)
+    // formatos de la pelicula con variedad por defecto
+    const movieFormats: MovieFormat[] = (movie?.formats && movie.formats.length > 1)
       ? movie.formats
-      : ['2D', '3D'];
+      : ['2D', '3D', '4D'];
 
     const languages: MovieLanguage[] = (movie?.languages && movie.languages.length > 0)
       ? movie.languages

@@ -194,19 +194,60 @@
       <!-- historial de canjes (RF-36) -->
       <div class="redemptions-history mt-4">
         <h3 class="sub-section-title">> HISTORIAL DE CANJES DE RECOMPENSAS (RF-36)</h3>
-        <div *ngIf="authService.redemptions().length === 0" class="no-redemptions-box">
-          [ AÚN NO HAS REALIZADO NINGÚN CANJE DE PUNTOS EN ESTA SESIÓN ]
+        
+        <!-- Pestañas clickeables: Activo, Usado, Reembolsado -->
+        <div class="redemption-tabs-bar mb-3">
+          <button 
+            type="button"
+            class="tab-btn" 
+            [class.active]="activeRedemptionTab() === 'active'"
+            (click)="activeRedemptionTab.set('active')"
+          >
+            <i class="fas fa-ticket-alt me-1"></i> VOUCHERS ACTIVOS ({{ activeRedemptions.length }})
+          </button>
+          <button 
+            type="button"
+            class="tab-btn" 
+            [class.active]="activeRedemptionTab() === 'used'"
+            (click)="activeRedemptionTab.set('used')"
+          >
+            <i class="fas fa-check-circle me-1"></i> USADOS ({{ usedRedemptions.length }})
+          </button>
+          <button 
+            type="button"
+            class="tab-btn" 
+            [class.active]="activeRedemptionTab() === 'refunded'"
+            (click)="activeRedemptionTab.set('refunded')"
+          >
+            <i class="fas fa-undo me-1"></i> REEMBOLSADOS ({{ refundedRedemptions.length }})
+          </button>
         </div>
 
-        <div *ngIf="authService.redemptions().length > 0" class="redemptions-list">
-          <div *ngFor="let item of authService.redemptions()" class="redemption-item">
+        <div *ngIf="currentTabRedemptions.length === 0" class="no-redemptions-box">
+          <span *ngIf="activeRedemptionTab() === 'active'">[ NO TENÉS VOUCHERS ACTIVOS PENDIENTES DE USO ]</span>
+          <span *ngIf="activeRedemptionTab() === 'used'">[ AÚN NO HAS UTILIZADO NINGÚN VOUCHER EN TUS COMPRAS ]</span>
+          <span *ngIf="activeRedemptionTab() === 'refunded'">[ NO TENÉS CANJES REEMBOLSADOS EN TU HISTORIAL ]</span>
+        </div>
+
+        <div *ngIf="currentTabRedemptions.length > 0" class="redemptions-list">
+          <div *ngFor="let item of currentTabRedemptions" class="redemption-item">
             <div class="red-title">
               <i class="fas fa-gift text-amber me-2"></i>
               <strong>{{ item.rewardName | uppercase }}</strong>
+              <span *ngIf="item.status === 'refunded'" class="status-tag cancelled ms-2">[ REEMBOLSADO ]</span>
+              <span *ngIf="item.status === 'used'" class="status-tag used ms-2">[ USADO EN COMPRA ]</span>
+              <span *ngIf="item.status === 'active' || !item.status" class="status-tag active-tag ms-2">[ VOUCHER ACTIVO ]</span>
             </div>
             <div class="red-meta">
               <span class="pts-tag">-{{ item.pointsSpent }} PTS</span>
               <span class="date-tag">{{ item.redeemedAt }}</span>
+              <button 
+                *ngIf="item.status === 'active' || !item.status"
+                class="btn-cancel-ticket ms-2"
+                (click)="refundRedemptionAction(item.id)"
+              >
+                <i class="fas fa-undo me-1"></i> CANCELAR Y REEMBOLSAR PUNTOS (+{{ item.pointsSpent }} PTS)
+              </button>
             </div>
           </div>
         </div>

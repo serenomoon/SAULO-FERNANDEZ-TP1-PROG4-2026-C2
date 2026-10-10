@@ -169,42 +169,165 @@ export class CheckoutComponent implements OnInit {
     }
   }
 
-  get activeEntryVouchers(): { id: string; name: string }[] {
+  readonly appliedVouchersMap = signal<Map<string, { id: string; name: string; discount: number; type: 'entry' | 'candy' }>>(new Map());
+
+  get allActiveUserRedemptions(): { id: string; name: string; type: 'entry' | 'candy' }[] {
     const user = this.authService.currentUser();
-    const userEmail = user?.email?.toLowerCase().trim();
+    if (!user) return [];
 
-    // 1. buscar en canjes de sesion solo vouchers de entradas (excluir candy/gaseosa/pochoclos)
-    const inMemory = this.authService.redemptions()
-      .filter(r => {
-        const name = r.rewardName.toLowerCase();
-        const isEntry = name.includes('entrada') || name.includes('2d') || name.includes('3d') || name.includes('4d') || name.includes('ticket');
-        const isCandy = name.includes('gaseosa') || name.includes('pochoclos') || name.includes('nacho') || name.includes('combo') || name.includes('dip');
-        return isEntry && !isCandy;
-      })
-      .map(r => ({ id: r.id, name: r.rewardName }));
+    const redemptions = this.authService.redemptions();
 
-    // 2. buscar en tickets/vouchers guardados en Supabase
-    const fromTickets = this.ticketsService.tickets()
-      .filter(t => {
-        const isOwner = userEmail ? (t.customerName && t.customerName.toLowerCase().includes(userEmail)) : true;
-        const title = (t.movieTitle || '').toLowerCase();
-        const isVoucher = (t.id && t.id.toUpperCase().startsWith('VOUCHER')) || title.includes('recompensa') || title.includes('entrada') || title.includes('voucher');
-        const isEntry = title.includes('entrada') || title.includes('2d') || title.includes('3d') || title.includes('4d') || title.includes('ticket');
-        const isCandy = title.includes('gaseosa') || title.includes('pochoclos') || title.includes('nacho') || title.includes('combo') || title.includes('dip');
-        const isUnused = t.status !== 'cancelled' && t.status !== 'used' && !t.isEntryValidated;
-        return isOwner && isVoucher && isEntry && !isCandy && isUnused;
-      })
-      .map(t => ({ id: t.id, name: t.movieTitle }));
-
-    const combined = [...inMemory, ...fromTickets];
-    const uniqueMap = new Map<string, { id: string; name: string }>();
-    combined.forEach(item => uniqueMap.set(item.id, item));
-
-    return Array.from(uniqueMap.values());
+    return redemptions
+      .filter(r => !r.status || r.status === 'active')
+      .map(r => {
+        const name = r.rewardName;
+        const nameLower = name.toLowerCase();
+        const isCandy = nameLower.includes('gaseosa') || nameLower.includes('pochoclos') || nameLower.includes('nacho') || nameLower.includes('combo') || nameLower.includes('dip') || nameLower.includes('fideos') || nameLower.includes('candy');
+        return {
+          id: r.id,
+          name,
+          type: isCandy ? ('candy' as const) : ('entry' as const)
+        };
+      });
   }
 
-  applyVoucherCode(voucherCode: string): void {
-    this.couponCode.set(voucherCode);
+  get activeEntryVouchers() {
+    return this.allActiveUserRedemptions.filter(v => v.type === 'entry');
+  }
+
+  get activeCandyVouchers() {
+    return this.allActiveUserRedemptions.filter(v => v.type === 'candy');
+  }
+
+  isVoucherApplied(voucherId: string): boolean {
+    return this.appliedVouchersMap().has(voucherId);
+  }
+
+  toggleVoucher(voucher: { id: string; name: string; type: 'entry' | 'candy' }): void {
+    const currentMap = new Map(this.appliedVouchersMap());
+
+    if (currentMap.has(voucher.id)) {
+      currentMap.delete(voucher.id);
+      this.appliedVouchersMap.set(currentMap);
+      this.recalculateDiscounts();
+      return;
+    }
+
+    const calculated = this.calculateDiscountForNewVoucher(voucher, currentMap);
+    if (calculated <= 0) {
+      this.errorMessage.set(`NO HAY PRODUCTOS EN TU CARRITO QUE CORRESPONDAN AL VOUCHER "${voucher.name.toUpperCase()}". AGREGÁ EL PRODUCTO AL CARRITO DE CANDY BAR PARA APLICAR EL DESCUENTO.`);
+      return;
+    }
+
+    currentMap.set(voucher.id, {
+      id: voucher.id,
+      name: voucher.name,
+      discount: calculated,
+      type: voucher.type
+    });
+
+    this.appliedVouchersMap.set(currentMap);
+    this.errorMessage.set(null);
+    this.recalculateDiscounts();
+  }
+
+  private calculateDiscountForNewVoucher(
+    voucher: { id: string; name: string; type: 'entry' | 'candy' }, 
+    existingMap: Map<string, { id: string; name: string; discount: number; type: 'entry' | 'candy' }>
+  ): number {
+    const nameUpper = voucher.name.toUpperCase();
+    if (voucher.type === 'candy') {
+      const selectedCandy = this.candyService.selectedItems();
+      if (selectedCandy.length === 0) return 0;
+
+      const candyAppliedCount = Array.from(existingMap.values()).filter(v => v.type === 'candy').length;
+      const totalCandyQuantity = selectedCandy.reduce((acc, item) => acc + item.quantity, 0);
+
+      if (candyAppliedCount >= totalCandyQuantity) {
+        return 0;
+      }
+
+      // 1. Coincidencia directa por título
+      const directMatch = selectedCandy.find(item => {
+        const pNameUpper = item.product.name.toUpperCase();
+        return pNameUpper.includes(nameUpper) || nameUpper.includes(pNameUpper);
+      });
+
+      if (directMatch) {
+        return directMatch.product.price;
+      }
+
+      // 2. Coincidencia por palabras clave si no hay coincidencia directa de título
+      const keyWords = ['GASEOSA', 'POCHOCLOS', 'NACHO', 'CERVEZA', 'CHOCOLATE', 'GOMITAS', 'FIDEOS', 'DIP'];
+      const keywordMatches = selectedCandy.filter(item => {
+        const pNameUpper = item.product.name.toUpperCase();
+        const matchingKeywords = keyWords.filter(kw => nameUpper.includes(kw) && pNameUpper.includes(kw));
+        return matchingKeywords.length > 0;
+      });
+
+      if (keywordMatches.length > 0) {
+        return Math.max(...keywordMatches.map(i => i.product.price));
+      }
+
+      return 0;
+    } else {
+      const seats = this.seatsService.selectedSeats();
+      const seatCount = seats.length;
+      const entryAppliedCount = Array.from(existingMap.values()).filter(v => v.type === 'entry').length;
+
+      if (seatCount > 0 && entryAppliedCount >= seatCount) {
+        return 0;
+      }
+
+      const is4dVoucher = nameUpper.includes('4D');
+      const currentFormat = (this.showtime()?.format || '2D').toUpperCase();
+
+      if (is4dVoucher && !currentFormat.includes('4D')) {
+        return 0;
+      }
+
+      const seatPrices = seats.map(s => this.getSeatPrice(s));
+      if (is4dVoucher) {
+        return seatPrices.length > 0 ? Math.max(...seatPrices) : (this.showtime()?.baseTicketPrice ? Math.round(this.showtime()!.baseTicketPrice * 1.3) : 9360);
+      } else {
+        const standardSeatPrices = seats.filter(s => s.category !== 'vip').map(s => this.getSeatPrice(s));
+        if (standardSeatPrices.length > 0) return standardSeatPrices[0];
+        if (seatPrices.length > 0) return this.seatsService.basePrice() || 6000;
+        return this.showtime()?.baseTicketPrice || 6000;
+      }
+    }
+  }
+
+  private recalculateDiscounts(): void {
+    const map = this.appliedVouchersMap();
+    let total = 0;
+    map.forEach(v => total += v.discount);
+
+    if (map.size === 0) {
+      if (this.couponCode() === 'BIENVENIDO20') {
+        this.discountRate.set(0.20);
+        this.fixedDiscountAmount.set(0);
+      } else {
+        this.appliedCoupon.set(null);
+        this.fixedDiscountAmount.set(0);
+        this.discountRate.set(0);
+      }
+      return;
+    }
+
+    this.discountRate.set(0);
+    this.fixedDiscountAmount.set(total);
+    const count = map.size;
+    this.appliedCoupon.set(`${count} VOUCHER${count > 1 ? 'S' : ''} DE PUNTOS APLICADO${count > 1 ? 'S' : ''}`);
+  }
+
+  applyVoucherCode(voucherId: string): void {
+    const target = this.allActiveUserRedemptions.find(v => v.id === voucherId || v.id.toUpperCase() === voucherId.toUpperCase());
+    if (target) {
+      this.toggleVoucher(target);
+      return;
+    }
+    this.couponCode.set(voucherId);
     this.applyCoupon();
   }
 
@@ -214,69 +337,17 @@ export class CheckoutComponent implements OnInit {
 
     if (code === 'BIENVENIDO20') {
       this.appliedCoupon.set(code);
-      this.discountRate.set(0.20); // 20% off
+      this.discountRate.set(0.20);
       this.fixedDiscountAmount.set(0);
       this.errorMessage.set(null);
       return;
     }
 
-    const matchedVoucher = this.activeEntryVouchers.find(v => 
-      v.id.toUpperCase().includes(code) || code.includes(v.id.toUpperCase())
-    );
-
-    const isVoucherMatch = !!matchedVoucher || code.startsWith('VOUCHER-') || code.includes('REWARD') || code.includes('ENTRADA');
-
-    if (isVoucherMatch) {
-      const voucherName = matchedVoucher ? matchedVoucher.name.toUpperCase() : code;
-      const is4dVoucher = voucherName.includes('4D');
-      const currentFormat = (this.showtime()?.format || '2D').toUpperCase();
-
-      if (is4dVoucher && !currentFormat.includes('4D')) {
-        this.errorMessage.set('ESTE VOUCHER DE PUNTOS ES VÁLIDO ÚNICAMENTE PARA FUNCIONES EN FORMATO 4D.');
-        return;
-      }
-
-      const seats = this.seatsService.selectedSeats();
-      const seatPrices = seats.map(s => this.getSeatPrice(s));
-
-      let discountAmount = 0;
-      let badgeLabel = '';
-
-      if (is4dVoucher) {
-        // Voucher 4D: Descuenta 1 entrada VIP 4D (el asiento de mayor valor seleccionado)
-        discountAmount = seatPrices.length > 0 
-          ? Math.max(...seatPrices) 
-          : (this.showtime()?.baseTicketPrice ? Math.round(this.showtime()!.baseTicketPrice * 1.3) : 9360);
-        badgeLabel = `${code} (1 ENTRADA VIP 4D 100% OFF)`;
-      } else {
-        // Voucher Entrada General (2D/3D): Descuenta 1 entrada general estándar ($6000)
-        const standardSeatPrices = seats
-          .filter(s => s.category !== 'vip')
-          .map(s => this.getSeatPrice(s));
-
-        if (standardSeatPrices.length > 0) {
-          discountAmount = standardSeatPrices[0];
-        } else if (seatPrices.length > 0) {
-          // Si sólo seleccionó butacas VIP, descuenta el valor base estándar (sin el recargo +30% VIP)
-          discountAmount = this.seatsService.basePrice() || 6000;
-        } else {
-          discountAmount = this.showtime()?.baseTicketPrice || 6000;
-        }
-
-        badgeLabel = `${code} (1 ENTRADA GENERAL 2D/3D 100% OFF)`;
-      }
-
-      this.appliedCoupon.set(badgeLabel);
-      this.discountRate.set(0);
-      this.fixedDiscountAmount.set(discountAmount);
-      this.errorMessage.set(null);
-      return;
-    }
-
-    this.errorMessage.set('CÓDIGO DE CUPÓN O VOUCHER INVÁLIDO O EXPIRADO.');
+    this.applyVoucherCode(code);
   }
 
   removeCoupon(): void {
+    this.appliedVouchersMap.set(new Map());
     this.appliedCoupon.set(null);
     this.discountRate.set(0);
     this.fixedDiscountAmount.set(0);
@@ -369,6 +440,18 @@ export class CheckoutComponent implements OnInit {
       let st = this.showtime();
 
       const activeShowtimeId = (st ? st.id : null) || this.route.snapshot.queryParams['showtimeId'] || this.seatsService.showtimeId();
+
+      // RF-22: Validación estricta en DB antes de procesar el pago
+      const selectedSeatsList = this.seatsService.selectedSeats();
+      if (selectedSeatsList.length > 0 && activeShowtimeId) {
+        const takenSeats = await this.seatsService.checkSeatsOccupiedInDb(activeShowtimeId, selectedSeatsList);
+        if (takenSeats.length > 0) {
+          this.errorMessage.set(`¡REGLA RF-22: LAS BUTACAS [${takenSeats.join(', ')}] FUERON CONFIRMADAS HACE UN MOMENTO POR OTRO CLIENTE! POR FAVOR SELECCIONÁ OTRAS BUTACAS.`);
+          this.isProcessing.set(false);
+          return;
+        }
+      }
+
       if (!st && activeShowtimeId) {
         st = await this.showtimesService.getShowtimeById(activeShowtimeId);
         if (st) this.showtime.set(st);
@@ -431,15 +514,23 @@ export class CheckoutComponent implements OnInit {
       // guarda el ticket en supabase
       await this.ticketsService.registerTicket(orderData);
 
-      // si se aplico un voucher de puntos (VOUCHER-REWARD-...), lo inhabilitamos para que no figure como activo
-      const applied = this.appliedCoupon();
-      if (applied && (applied.includes('VOUCHER-') || applied.includes('100% OFF'))) {
-        const match = applied.match(/VOUCHER-[^\s\)]+/i);
-        const voucherId = match ? match[0] : (this.couponCode().trim() || applied);
-        if (voucherId) {
-          await this.ticketsService.validateEntry(voucherId, 'CANJEADO_EN_CHECKOUT');
-          await this.ticketsService.fetchTicketsFromSupabase();
+      // RF-20 / RF-22: guarda las butacas ocupadas en la tabla publica seats
+      if (activeShowtimeId && selectedSeatsList.length > 0) {
+        await this.seatsService.markSeatsAsOccupiedInDb(activeShowtimeId, selectedSeatsList);
+      }
+
+      // si se aplicaron vouchers de puntos, los inhabilitamos al confirmar la compra
+      const appliedMap = this.appliedVouchersMap();
+      if (appliedMap.size > 0) {
+        for (const vId of appliedMap.keys()) {
+          this.authService.markRedemptionAsUsed(vId);
+          try {
+            await this.ticketsService.validateEntry(vId, 'CANJEADO_EN_CHECKOUT');
+          } catch (e) {
+            console.warn('Advertencia al validar voucher en Supabase tickets:', e);
+          }
         }
+        await this.ticketsService.fetchTicketsFromSupabase();
       }
 
       // limpia la seleccion

@@ -8,6 +8,8 @@ import { MoviesService } from '../../../core/services/movies.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { TicketsService } from '../../../core/services/tickets.service';
 import { CandyService } from '../../../core/services/candy.service';
+import { ShowtimesService } from '../../../core/services/showtimes.service';
+import { Room, Showtime, ShowtimePattern } from '../../../core/models/showtime.model';
 import { Movie, AgeRating, MovieFormat, MovieLanguage } from '../../../core/models/movie.model';
 import { CandyProduct } from '../../../core/models/candy.model';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -26,9 +28,10 @@ export class AdminDashboardComponent implements OnInit {
   readonly authService = inject(AuthService);
   readonly ticketsService = inject(TicketsService);
   readonly candyService = inject(CandyService);
+  readonly showtimesService = inject(ShowtimesService);
   private router = inject(Router);
 
-  readonly activeTab: WritableSignal<'movies' | 'candy' | 'validator' | 'reports' | 'seed' | 'audit'> = signal<'movies' | 'candy' | 'validator' | 'reports' | 'seed' | 'audit'>('validator');
+  readonly activeTab: WritableSignal<'movies' | 'candy' | 'showtimes' | 'validator' | 'reports' | 'seed' | 'audit'> = signal<'movies' | 'candy' | 'showtimes' | 'validator' | 'reports' | 'seed' | 'audit'>('validator');
   readonly isEditingMovie: WritableSignal<boolean> = signal<boolean>(false);
   readonly isEditingCandy: WritableSignal<boolean> = signal<boolean>(false);
 
@@ -210,6 +213,40 @@ export class AdminDashboardComponent implements OnInit {
     return { name: firstCandy ? firstCandy.name : 'Combo Pochoclos VIP + Gaseosa', count: 27 };
   }
 
+  // estado de salas y funciones (RF-13, RF-14, RF-15)
+  readonly showtimeSubTab: WritableSignal<'pattern' | 'single' | 'list' | 'rooms'> = signal<'pattern' | 'single' | 'list' | 'rooms'>('pattern');
+  readonly roomsList: WritableSignal<Room[]> = signal<Room[]>([]);
+  readonly showtimesList: WritableSignal<Showtime[]> = signal<Showtime[]>([]);
+  readonly isProcessingPattern: WritableSignal<boolean> = signal<boolean>(false);
+  readonly isProcessingSingle: WritableSignal<boolean> = signal<boolean>(false);
+  readonly isProcessingRoom: WritableSignal<boolean> = signal<boolean>(false);
+  readonly isRefreshingShowtimes: WritableSignal<boolean> = signal<boolean>(false);
+
+  // formulario crear sala
+  readonly newRoomName: WritableSignal<string> = signal<string>('');
+  readonly newRoomCapacity: WritableSignal<number> = signal<number>(400);
+
+  // formulario funcion individual
+  readonly newShowtimeMovieId: WritableSignal<string> = signal<string>('');
+  readonly newShowtimeRoomId: WritableSignal<string> = signal<string>('auto'); // 'auto' para RF-14
+  readonly newShowtimeStartTime: WritableSignal<string> = signal<string>('');
+  readonly newShowtimeFormat: WritableSignal<MovieFormat> = signal<MovieFormat>('2D');
+  readonly newShowtimeLanguage: WritableSignal<MovieLanguage> = signal<MovieLanguage>('Subtitulada');
+  readonly newShowtimePrice: WritableSignal<number> = signal<number>(4500);
+
+  // formulario patron de repeticion (RF-13)
+  readonly patternMovieId: WritableSignal<string> = signal<string>('');
+  readonly patternRoomId: WritableSignal<string> = signal<string>('auto');
+  readonly patternStartDate: WritableSignal<string> = signal<string>('');
+  readonly patternEndDate: WritableSignal<string> = signal<string>('');
+  readonly patternHours: WritableSignal<string> = signal<string>('15:00, 18:30, 21:30');
+  readonly patternDays: WritableSignal<{ [key: number]: boolean }> = signal<{ [key: number]: boolean }>({
+    1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 0: true
+  });
+  readonly patternFormat: WritableSignal<MovieFormat> = signal<MovieFormat>('2D');
+  readonly patternLanguage: WritableSignal<MovieLanguage> = signal<MovieLanguage>('Subtitulada');
+  readonly patternPrice: WritableSignal<number> = signal<number>(4500);
+
   async ngOnInit(): Promise<void> {
     await this.authService.ensureInitialized();
     const role = this.authService.currentUser()?.role;
@@ -219,12 +256,145 @@ export class AdminDashboardComponent implements OnInit {
       this.activeTab.set('movies');
     }
     this.adminService.loadAuditLogs();
+    await this.refreshShowtimesData();
   }
 
-  setTab(tab: 'movies' | 'candy' | 'validator' | 'reports' | 'seed' | 'audit'): void {
+  setTab(tab: 'movies' | 'candy' | 'showtimes' | 'validator' | 'reports' | 'seed' | 'audit'): void {
     this.activeTab.set(tab);
     if (tab === 'audit') {
       this.adminService.loadAuditLogs();
+    }
+    if (tab === 'showtimes') {
+      this.refreshShowtimesData();
+    }
+  }
+
+  async refreshShowtimesData(): Promise<void> {
+    this.isRefreshingShowtimes.set(true);
+    try {
+      const rooms = await this.showtimesService.getAllRooms();
+      this.roomsList.set(rooms);
+      const showtimes = await this.showtimesService.getAllShowtimes();
+      this.showtimesList.set(showtimes);
+    } finally {
+      this.isRefreshingShowtimes.set(false);
+    }
+  }
+
+  async createRoomAction(): Promise<void> {
+    const name = this.newRoomName().trim();
+    if (!name) {
+      this.message.set('EL NOMBRE DE LA SALA ES OBLIGATORIO.');
+      return;
+    }
+    this.isProcessingRoom.set(true);
+    try {
+      const res = await this.showtimesService.createRoom(name, this.newRoomCapacity());
+      this.message.set(res.message);
+      if (res.success) {
+        this.newRoomName.set('');
+        await this.refreshShowtimesData();
+      }
+    } finally {
+      this.isProcessingRoom.set(false);
+    }
+  }
+
+  async createSingleShowtimeAction(): Promise<void> {
+    if (!this.newShowtimeMovieId()) {
+      this.message.set('DEBES SELECCIONAR UNA PELÍCULA PARA LA FUNCIÓN.');
+      return;
+    }
+    if (!this.newShowtimeStartTime()) {
+      this.message.set('DEBES SELECCIONAR FECHA Y HORA DE INICIO.');
+      return;
+    }
+
+    this.isProcessingSingle.set(true);
+    try {
+      const res = await this.showtimesService.createShowtime({
+        movieId: this.newShowtimeMovieId(),
+        roomId: this.newShowtimeRoomId(),
+        startTime: this.newShowtimeStartTime(),
+        format: this.newShowtimeFormat(),
+        language: this.newShowtimeLanguage(),
+        baseTicketPrice: this.newShowtimePrice()
+      });
+
+      this.message.set(res.message);
+      if (res.success) {
+        await this.refreshShowtimesData();
+      }
+    } finally {
+      this.isProcessingSingle.set(false);
+    }
+  }
+
+  togglePatternDay(day: number): void {
+    const current = { ...this.patternDays() };
+    current[day] = !current[day];
+    this.patternDays.set(current);
+  }
+
+  async createPatternShowtimesAction(): Promise<void> {
+    if (!this.patternMovieId()) {
+      this.message.set('DEBES SELECCIONAR UNA PELÍCULA PARA EL PATRÓN.');
+      return;
+    }
+    if (!this.patternStartDate() || !this.patternEndDate()) {
+      this.message.set('DEBES DEFINIR FECHA DESDE Y FECHA HASTA PARA EL PATRÓN DE DÍAS Y HORARIOS (RF-13).');
+      return;
+    }
+
+    const daysMap = this.patternDays();
+    const daysOfWeek = Object.keys(daysMap).map(Number).filter(d => daysMap[d]);
+    if (daysOfWeek.length === 0) {
+      this.message.set('SELECCIONÁ AL MENOS UN DÍA DE LA SEMANA PARA EL PATRÓN.');
+      return;
+    }
+
+    const hours = this.patternHours().split(',').map(h => h.trim()).filter(Boolean);
+    if (hours.length === 0) {
+      this.message.set('INGRESÁ AL MENOS UN HORARIO (EJ: 15:00, 18:30).');
+      return;
+    }
+
+    this.isProcessingPattern.set(true);
+    try {
+      const res = await this.showtimesService.createShowtimesFromPattern({
+        movieId: this.patternMovieId(),
+        roomId: this.patternRoomId(),
+        startDate: this.patternStartDate(),
+        endDate: this.patternEndDate(),
+        hours,
+        daysOfWeek,
+        format: this.patternFormat(),
+        language: this.patternLanguage(),
+        baseTicketPrice: this.patternPrice()
+      });
+
+      if (res.success) {
+        let msg = `¡PATRÓN GENERADO CON ÉXITO! SE CREARON ${res.createdCount} FUNCIONES SEGÚN EL PATRÓN CONFIGURADO (RF-13, RF-14).`;
+        if (res.errors.length > 0) {
+          msg += ` (${res.errors.length} OMITIDAS POR SOLAPAMIENTO DE MARGEN DE 30 MIN - RF-15)`;
+        }
+        this.message.set(msg);
+        await this.refreshShowtimesData();
+      } else {
+        this.message.set(`NO SE PUDIERON CREAR FUNCIONES POR SOLAPAMIENTOS O FECHAS INVÁLIDAS. ${res.errors.join(' | ')}`);
+      }
+    } finally {
+      this.isProcessingPattern.set(false);
+    }
+  }
+
+  async deleteShowtimeAction(id: string): Promise<void> {
+    const ok = await this.showtimesService.deleteShowtime(id);
+    if (ok) {
+      this.message.set('FUNCIÓN ELIMINADA DE LA PROGRAMACIÓN DE SUPABASE DB.');
+      await this.refreshShowtimesData();
+    } else {
+      this.message.set('ERROR AL ELIMINAR LA FUNCIÓN.');
     }
   }
 
@@ -299,6 +469,7 @@ export class AdminDashboardComponent implements OnInit {
     this.message.set(res.message);
     if (res.success) {
       await this.moviesService.fetchMovies();
+      await this.refreshShowtimesData();
     }
   }
 

@@ -40,42 +40,73 @@ export class SeatsService {
     this.selectedSeats().some(s => s.category === 'vip')
   );
 
-  // cargo o genero el mapa de butacas
-  async loadSeatMap(showtimeId: string, baseTicketPrice: number): Promise<void> {
-    this.showtimeId.set(showtimeId);
-    this.basePrice.set(baseTicketPrice);
-    this.selectedSeatIds.set([]);
+  private realtimeChannel: any = null;
 
-    // 1. genero la grilla completa
-    this.generateFullSeatMap(baseTicketPrice);
+  // RF-20: Suscripción a Supabase Realtime para actualizar disponibilidad en tiempo real
+  subscribeToRealtime(showtimeId: string): void {
+    this.unsubscribeRealtime();
 
+    const channelName = `seats_realtime_${showtimeId.slice(0, 12)}`;
+    try {
+      this.realtimeChannel = this.supabase.api
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'seats' },
+          async (payload: any) => {
+            console.log('⚡ [Supabase Realtime] Cambio en butacas detectado:', payload);
+            await this.refreshOccupiedSeats(showtimeId);
+          }
+        )
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'tickets' },
+          async (payload: any) => {
+            console.log('⚡ [Supabase Realtime] Nuevo ticket registrado:', payload);
+            await this.refreshOccupiedSeats(showtimeId);
+          }
+        )
+        .subscribe((status: string) => {
+          console.log(`⚡ [Supabase Realtime] Estado suscripción '${channelName}':`, status);
+        });
+    } catch (err) {
+      console.warn('Error al iniciar canal Supabase Realtime para butacas:', err);
+    }
+  }
+
+  unsubscribeRealtime(): void {
+    if (this.realtimeChannel) {
+      try {
+        this.supabase.api.removeChannel(this.realtimeChannel);
+      } catch (e) {
+        console.warn('Error al desuscribir canal Realtime:', e);
+      }
+      this.realtimeChannel = null;
+    }
+  }
+
+  async refreshOccupiedSeats(showtimeId: string): Promise<void> {
     const occupiedSet = new Set<string>();
 
-    // 2. consulto la tabla seats en supabase
     try {
-      const { data, error } = await this.supabase.api
-        .from('seats')
-        .select('*');
-
-      if (!error && data && data.length > 0) {
+      const { data } = await this.supabase.api.from('seats').select('*');
+      if (data && data.length > 0) {
         for (const item of data) {
           const seatRow = item.seat_row || item.row;
           const seatNum = item.number;
           if (seatRow && seatNum) {
             const key = `${seatRow}-${seatNum}`.toUpperCase();
-            // si coincide la funcion o si la fila esta cargada como ocupada
-            const isMatchShowtime = item.showtime_id === showtimeId || (showtimeId && showtimeId.includes(item.showtime_id));
-            if (isMatchShowtime || item.status === 'ocupada' || item.status === 'restringida') {
+            const isMatchShowtime = !item.showtime_id || item.showtime_id === showtimeId || (showtimeId && showtimeId.includes(item.showtime_id));
+            if (isMatchShowtime && (item.status === 'ocupada' || item.status === 'restringida')) {
               occupiedSet.add(key);
             }
           }
         }
       }
     } catch (e) {
-      console.warn('Advertencia al consultar tabla seats en DB:', e);
+      console.warn('Advertencia consultando tabla seats:', e);
     }
 
-    // 3. sincronizo con tickets vendidos
     try {
       const { data: ticketsData } = await this.supabase.api
         .from('tickets')
@@ -84,6 +115,9 @@ export class SeatsService {
 
       if (ticketsData && ticketsData.length > 0) {
         for (const t of ticketsData) {
+          const isMatchShowtime = !t.showtime_id || t.showtime_id === showtimeId || (showtimeId && showtimeId.includes(t.showtime_id));
+          if (!isMatchShowtime) continue;
+
           const seatList: any[] = t.seats_json || [];
           for (const s of seatList) {
             const rawStr = typeof s === 'string' ? s : (s.id || `${s.row}-${s.number}`);
@@ -97,20 +131,57 @@ export class SeatsService {
         }
       }
     } catch (e) {
-      console.warn('Error al sincronizar las butacas vendidas desde DB:', e);
+      console.warn('Advertencia consultando tabla tickets:', e);
     }
 
-    // 4. marco las ocupadas
-    if (occupiedSet.size > 0) {
-      const updated = this.seats().map(seat => {
-        const seatKey = `${seat.row}-${seat.number}`.toUpperCase();
-        if (occupiedSet.has(seatKey) || occupiedSet.has(seat.id.toUpperCase())) {
-          return { ...seat, status: 'ocupada' as SeatStatus };
-        }
-        return seat;
-      });
-      this.seats.set(updated);
+    const updated = this.seats().map(seat => {
+      const seatKey = `${seat.row}-${seat.number}`.toUpperCase();
+      if (occupiedSet.has(seatKey) || occupiedSet.has(seat.id.toUpperCase())) {
+        return { ...seat, status: 'ocupada' as SeatStatus };
+      }
+      return seat.status === 'ocupada' ? { ...seat, status: 'disponible' as SeatStatus } : seat;
+    });
+    this.seats.set(updated);
+
+    // RF-22: Impedir que dos operaciones confirmen simultaneamente la misma butaca
+    const currentSelected = this.selectedSeatIds();
+    const stillValid = currentSelected.filter(id => {
+      const targetSeat = updated.find(s => s.id === id);
+      return targetSeat && targetSeat.status !== 'ocupada' && targetSeat.status !== 'restringida';
+    });
+
+    if (stillValid.length !== currentSelected.length) {
+      this.selectedSeatIds.set(stillValid);
     }
+  }
+
+  // cargo o genero el mapa de butacas
+  async loadSeatMap(showtimeId: string, baseTicketPrice: number): Promise<void> {
+    this.showtimeId.set(showtimeId);
+    this.basePrice.set(baseTicketPrice);
+    this.selectedSeatIds.set([]);
+
+    // 1. genero la grilla completa
+    this.generateFullSeatMap(baseTicketPrice);
+
+    // 2. sincronizo butacas ocupadas desde DB
+    await this.refreshOccupiedSeats(showtimeId);
+
+    // 3. activo suscripción a Supabase Realtime (RF-20, RF-22)
+    this.subscribeToRealtime(showtimeId);
+  }
+
+  // RF-22: Verifica si alguna de las butacas seleccionadas ya fue confirmada en la BD por otro cliente
+  async checkSeatsOccupiedInDb(showtimeId: string, seatList: Seat[]): Promise<string[]> {
+    await this.refreshOccupiedSeats(showtimeId);
+    const occupiedNames: string[] = [];
+    for (const s of seatList) {
+      const updated = this.seats().find(item => item.id === s.id);
+      if (updated && (updated.status === 'ocupada' || updated.status === 'restringida')) {
+        occupiedNames.push(`${s.row}-${s.number}`);
+      }
+    }
+    return occupiedNames;
   }
 
   // selecciono o deselecciono una butaca

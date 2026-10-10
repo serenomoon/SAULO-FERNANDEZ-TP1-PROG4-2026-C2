@@ -38,20 +38,20 @@ export class AuthService {
 
   // inicializo autenticacion
   private async initAuth(): Promise<void> {
-    // limpio residuos legacy de localstorage
-    if (typeof window !== 'undefined' && window.localStorage) {
-      try {
-        Object.keys(localStorage).forEach(key => {
-          if (key.startsWith('cinevip_')) {
-            localStorage.removeItem(key);
-          }
-        });
-      } catch (e) {
-        console.warn('No se pudo limpiar localStorage:', e);
-      }
-    }
-
     try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const savedUserRaw = localStorage.getItem('cinevip_active_user');
+        if (savedUserRaw) {
+          try {
+            const savedUser: UserProfile = JSON.parse(savedUserRaw);
+            this.currentUser.set(savedUser);
+            this.loadUserRedemptions(savedUser.id);
+          } catch (e) {
+            console.warn('Error al parsear usuario guardado en localStorage:', e);
+          }
+        }
+      }
+
       const { data: { session } } = await this.supabase.api.auth.getSession();
       if (session?.user) {
         await this.loadUserProfile(session.user.id);
@@ -72,9 +72,18 @@ export class AuthService {
     });
   }
 
-  // actualizo el usuario en memoria
+  // actualizo el usuario en memoria y localStorage
   setCurrentUser(profile: UserProfile | null): void {
     this.currentUser.set(profile);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      if (profile) {
+        localStorage.setItem('cinevip_active_user', JSON.stringify(profile));
+        this.loadUserRedemptions(profile.id);
+      } else {
+        localStorage.removeItem('cinevip_active_user');
+        this.redemptions.set([]);
+      }
+    }
   }
 
   // cargo el perfil desde la tabla profiles
@@ -101,10 +110,10 @@ export class AuthService {
             email: metaEmail,
             first_name: metaFirstName,
             last_name: metaLastName,
-            birth_date: '1995-01-01',
-            blood_type: 'O+',
-            eye_color: 'Castaño',
-            vacation_days_per_year: 15,
+            birth_date: meta['birth_date'] || null,
+            blood_type: meta['blood_type'] || null,
+            eye_color: meta['eye_color'] || null,
+            vacation_days_per_year: Number(meta['vacation_days_per_year']) || 14,
             role: meta['role'] || 'cliente',
             points: 500,
             wallet_balance: 25000
@@ -112,6 +121,42 @@ export class AuthService {
 
           await this.supabase.api.from('profiles').upsert(newProfilePayload);
           data = newProfilePayload;
+        }
+      }
+
+      if (data) {
+        // si la tabla profiles tiene campos en NULL por el trigger inicial de la DB, sincronizamos desde auth.user_metadata
+        if (!data.birth_date || !data.blood_type || !data.eye_color) {
+          try {
+            const { data: authUser } = await this.supabase.api.auth.getUser();
+            if (authUser?.user && authUser.user.id === userId) {
+              const meta: Record<string, any> = authUser.user.user_metadata || {};
+              const updatePayload: any = {};
+
+              if (!data.birth_date && meta['birth_date']) {
+                data.birth_date = meta['birth_date'];
+                updatePayload.birth_date = meta['birth_date'];
+              }
+              if (!data.blood_type && meta['blood_type']) {
+                data.blood_type = meta['blood_type'];
+                updatePayload.blood_type = meta['blood_type'];
+              }
+              if (!data.eye_color && meta['eye_color']) {
+                data.eye_color = meta['eye_color'];
+                updatePayload.eye_color = meta['eye_color'];
+              }
+              if (meta['vacation_days_per_year']) {
+                data.vacation_days_per_year = Number(meta['vacation_days_per_year']);
+                updatePayload.vacation_days_per_year = Number(meta['vacation_days_per_year']);
+              }
+
+              if (Object.keys(updatePayload).length > 0) {
+                await this.supabase.api.from('profiles').update(updatePayload).eq('id', userId);
+              }
+            }
+          } catch (e) {
+            console.warn('Advertencia al sincronizar metadatos de perfil en DB:', e);
+          }
         }
       }
 
@@ -144,6 +189,7 @@ export class AuthService {
       };
 
       this.setCurrentUser(profile);
+      this.loadUserRedemptions(profile.id);
       return profile;
     } catch (err) {
       console.error('Excepción al cargar perfil:', err);
@@ -194,9 +240,9 @@ export class AuthService {
     pass: string, 
     firstName: string, 
     lastName: string,
-    birthDate: string = '1998-05-15',
-    bloodType: string = 'O+',
-    eyeColor: string = 'Castaño',
+    birthDate: string,
+    bloodType: string,
+    eyeColor: string,
     vacationDaysPerYear: number = 14
   ) {
     const { data, error } = await this.supabase.api.auth.signUp({
@@ -219,7 +265,7 @@ export class AuthService {
 
     if (data.user) {
       try {
-        await this.supabase.api.from('profiles').upsert({
+        const payload = {
           id: data.user.id,
           email,
           first_name: firstName,
@@ -231,7 +277,19 @@ export class AuthService {
           role: 'cliente',
           points: 500,
           wallet_balance: 25000
-        });
+        };
+
+        const { error: upsertErr } = await this.supabase.api.from('profiles').upsert(payload);
+        if (upsertErr) {
+          await this.supabase.api.from('profiles').update({
+            first_name: firstName,
+            last_name: lastName,
+            birth_date: birthDate,
+            blood_type: bloodType,
+            eye_color: eyeColor,
+            vacation_days_per_year: Number(vacationDaysPerYear) || 14
+          }).eq('id', data.user.id);
+        }
       } catch (err) {
         console.warn('Advertencia al guardar perfil en public.profiles:', err);
       }
@@ -345,6 +403,59 @@ export class AuthService {
     if (error) throw error;
   }
 
+  // carga canjes persistidos en Supabase DB para el usuario
+  async loadUserRedemptions(userId: string): Promise<void> {
+    try {
+      const { data, error } = await this.supabase.api
+        .from('redemptions')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+
+      if (!error && data) {
+        const list: PointsRedemption[] = data.map((item: any) => ({
+          id: item.id,
+          userId: item.user_id,
+          rewardName: item.reward_name,
+          pointsSpent: item.points_spent,
+          redeemedAt: item.redeemed_at,
+          status: item.status as 'active' | 'used' | 'refunded'
+        }));
+        this.redemptions.set(list);
+        this.saveUserRedemptionsLocal(userId, list);
+        return;
+      }
+    } catch (e) {
+      console.warn('Advertencia al cargar canjes de Supabase DB:', e);
+    }
+
+    this.loadUserRedemptionsLocal(userId);
+  }
+
+  private loadUserRedemptionsLocal(userId: string): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const raw = localStorage.getItem(`cinevip_redemptions_${userId}`);
+        if (raw) {
+          const list: PointsRedemption[] = JSON.parse(raw);
+          this.redemptions.set(list);
+        }
+      } catch (e) {
+        console.warn('Error al cargar canjes de localStorage:', e);
+      }
+    }
+  }
+
+  private saveUserRedemptionsLocal(userId: string, list: PointsRedemption[]): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.setItem(`cinevip_redemptions_${userId}`, JSON.stringify(list));
+      } catch (e) {
+        console.warn('Error al guardar canjes en localStorage:', e);
+      }
+    }
+  }
+
   // canje de puntos por recompensas (RF-34, RF-36, HU-06)
   async redeemPoints(rewardName: string, pointsCost: number): Promise<{ success: boolean; message: string }> {
     const user = this.currentUser();
@@ -356,7 +467,7 @@ export class AuthService {
     if (currentPoints < pointsCost) {
       return { 
         success: false, 
-        message: `PUNTOS INSUFFICIENTES. REQUERÍS ${pointsCost} PTS Y TENÉS ${currentPoints} PTS.` 
+        message: `PUNTOS INSUFICIENTES. REQUERÍS ${pointsCost} PTS Y TENÉS ${currentPoints} PTS.` 
       };
     }
 
@@ -366,47 +477,32 @@ export class AuthService {
     if (ok) {
       const voucherId = 'VOUCHER-REWARD-' + Date.now();
       const redemption: PointsRedemption = {
-        id: 'redemption-' + Date.now(),
+        id: voucherId,
         userId: user.id,
         rewardName,
         pointsSpent: pointsCost,
-        redeemedAt: new Date().toLocaleTimeString('es-AR') + ' ' + new Date().toLocaleDateString('es-AR')
+        redeemedAt: new Date().toLocaleTimeString('es-AR') + ' ' + new Date().toLocaleDateString('es-AR'),
+        status: 'active'
       };
 
-      this.redemptions.update(list => [redemption, ...list]);
-
-      // genero el ticket/voucher funcional con QR para que el usuario pueda retirarlo
       try {
-        const { TicketsService } = await import('./tickets.service');
-        const ticketsService = this.injector.get(TicketsService, null);
-        if (ticketsService) {
-          const isTicketType = rewardName.toLowerCase().includes('entrada');
-          await ticketsService.registerTicket({
-            id: voucherId,
-            customerName: `${user.firstName || 'Cliente'} ${user.lastName || 'VIP'} (${user.email})`,
-            movieTitle: `RECOMPENSA CANJEADA: ${rewardName.toUpperCase()}`,
-            roomName: isTicketType ? 'Sala 2 - VIP Experience' : 'Candy Bar Counter VIP',
-            startTime: new Date().toISOString(),
-            seats: isTicketType ? ['CANJE-VIP'] : [],
-            candyItems: isTicketType ? [] : [
-              {
-                name: rewardName,
-                quantity: 1,
-                price: 0
-              }
-            ],
-            subtotal: 0,
-            discount: 0,
-            total: 0,
-            createdAt: new Date().toISOString(),
-            isEntryValidated: false,
-            isCandyValidated: false,
-            status: 'active'
-          });
-        }
+        await this.supabase.api
+          .from('redemptions')
+          .insert([{
+            id: redemption.id,
+            user_id: redemption.userId,
+            reward_name: redemption.rewardName,
+            points_spent: redemption.pointsSpent,
+            redeemed_at: redemption.redeemedAt,
+            status: redemption.status
+          }]);
       } catch (err) {
-        console.warn('Advertencia al generar voucher en TicketsService:', err);
+        console.warn('Advertencia al guardar en tabla redemptions de Supabase DB:', err);
       }
+
+      const updatedList = [redemption, ...this.redemptions()];
+      this.redemptions.set(updatedList);
+      this.saveUserRedemptionsLocal(user.id, updatedList);
 
       // registro la accion en auditoria para la administración
       try {
@@ -415,7 +511,7 @@ export class AuthService {
         if (adminService) {
           await adminService.logAuditAction(
             'REWARD_REDEEM',
-            `Canje de ${pointsCost} PTS por "${rewardName}" realizado por cliente ${user.email} (Voucher QR: ${voucherId})`
+            `Canje de ${pointsCost} PTS por "${rewardName}" realizado por cliente ${user.email} (Voucher ID: ${voucherId})`
           );
         }
       } catch (err) {
@@ -424,11 +520,93 @@ export class AuthService {
 
       return { 
         success: true, 
-        message: `¡CANJE EXITOSO! SE GENERÓ TU VOUCHER CON CÓDIGO QR [${voucherId}] Y REGISTRO DE AUDITORÍA.` 
+        message: `¡CANJE EXITOSO! SE GENERÓ TU VOUCHER Y QUEDÓ HABILITADO EN TU PERFIL.` 
       };
     }
 
     return { success: false, message: 'ERROR AL PROCESAR EL CANJE EN SUPABASE.' };
+  }
+
+  // cancelacion y reembolso de un canje de puntos
+  async refundRedemption(redemptionId: string): Promise<{ success: boolean; message: string }> {
+    const user = this.currentUser();
+    if (!user) {
+      return { success: false, message: 'DEBES INICIAR SESIÓN PARA REEMBOLSAR UN CANJE.' };
+    }
+
+    const list = this.redemptions();
+    const itemIndex = list.findIndex(r => r.id === redemptionId);
+    if (itemIndex === -1) {
+      return { success: false, message: 'VOUCHER NO ENCONTRADO EN TU HISTORIAL.' };
+    }
+
+    const redemption = list[itemIndex];
+    if (redemption.status === 'refunded') {
+      return { success: false, message: 'ESTE CANJE YA HA SIDO REEMBOLSADO ANTERIORMENTE.' };
+    }
+
+    if (redemption.status === 'used') {
+      return { success: false, message: 'NO SE PUEDE REEMBOLSAR UN VOUCHER QUE YA FUE APLICADO Y USADO EN UNA COMPRA.' };
+    }
+
+    const refundedPoints = (user.points || 0) + redemption.pointsSpent;
+    const ok = await this.updateWalletAndPoints(user.id, user.walletBalance, refundedPoints);
+
+    if (ok) {
+      try {
+        await this.supabase.api
+          .from('redemptions')
+          .update({ status: 'refunded' })
+          .eq('id', redemptionId);
+      } catch (err) {
+        console.warn('Advertencia al actualizar refund en tabla redemptions de Supabase DB:', err);
+      }
+
+      const updatedList = list.map(r => r.id === redemptionId ? { ...r, status: 'refunded' as const } : r);
+      this.redemptions.set(updatedList);
+      this.saveUserRedemptionsLocal(user.id, updatedList);
+
+      try {
+        const { AdminService } = await import('./admin.service');
+        const adminService = this.injector.get(AdminService, null);
+        if (adminService) {
+          await adminService.logAuditAction(
+            'REWARD_REFUND',
+            `Reembolso de ${redemption.pointsSpent} PTS por "${redemption.rewardName}" devueltos a cliente ${user.email}`
+          );
+        }
+      } catch (err) {
+        console.warn('Advertencia en auditoria refund:', err);
+      }
+
+      return {
+        success: true,
+        message: `¡REEMBOLSO EXITOSO! SE DEVOLVIERON ${redemption.pointsSpent} PUNTOS A TU CUENTA.`
+      };
+    }
+
+    return { success: false, message: 'ERROR AL PROCESAR EL REEMBOLSO.' };
+  }
+
+  // marca un voucher como usado al confirmar el pago en checkout
+  async markRedemptionAsUsed(redemptionId: string): Promise<void> {
+    const user = this.currentUser();
+    if (!user) return;
+
+    try {
+      await this.supabase.api
+        .from('redemptions')
+        .update({ status: 'used' })
+        .eq('id', redemptionId);
+    } catch (err) {
+      console.warn('Advertencia al marcar used en tabla redemptions de Supabase DB:', err);
+    }
+
+    const updatedList = this.redemptions().map(r => 
+      r.id === redemptionId || redemptionId.includes(r.id) ? { ...r, status: 'used' as const } : r
+    );
+    this.redemptions.set(updatedList);
+    this.saveUserRedemptionsLocal(user.id, updatedList);
   }
 
   // cierro sesion
